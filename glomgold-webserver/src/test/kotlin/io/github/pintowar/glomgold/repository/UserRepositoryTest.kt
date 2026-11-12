@@ -5,6 +5,7 @@ import io.github.pintowar.glomgold.model.AccountType
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
@@ -77,7 +78,7 @@ class UserRepositoryTest(
                         description = "Water",
                         value = BigDecimal(10),
                         ItemType.EXPENSE,
-                        period = YearMonth.now(),
+                        period = YearMonth.now().toPeriod(),
                         userId = user.id!!,
                         accountId = account.id!!
                     )

@@ -6,6 +6,7 @@ import io.github.pintowar.glomgold.model.Account
 import io.github.pintowar.glomgold.model.AccountType
 import io.github.pintowar.glomgold.model.ItemOrigin
 import io.github.pintowar.glomgold.model.ItemType
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
@@ -25,6 +26,7 @@ import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.http.client.multipart.MultipartBody
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import kotlinx.coroutines.flow.toList
+import java.time.LocalDate
 import java.time.YearMonth
 
 @MicronautTest(transactional = false)
@@ -127,6 +129,11 @@ class ImportPanelControllerTest(
                         ).toList()
                 saved.size shouldBe 2
                 saved.all { it.origin == ItemOrigin.CSV } shouldBe true
+                saved.associate { it.description to it.period } shouldBe
+                    mapOf(
+                        "Groceries" to LocalDate.of(2026, 9, 5).toPeriod(),
+                        "Salary" to LocalDate.of(2026, 9, 1).toPeriod()
+                    )
 
                 val second =
                     httpClient
@@ -178,6 +185,7 @@ class ImportPanelControllerTest(
                         .listByPeriodAndAccount(YearMonth.of(2026, 9), adminId, adminAccountId)
                         .toList()
                 items.any { it.origin == ItemOrigin.OFX && it.description == "Bakery" } shouldBe true
+                items.first { it.description == "Bakery" }.period shouldBe LocalDate.of(2026, 9, 10).toPeriod()
             }
 
             it("parses a Banco-do-Brasil style ofx: latin-1, saldo rows dropped, type by sign") {

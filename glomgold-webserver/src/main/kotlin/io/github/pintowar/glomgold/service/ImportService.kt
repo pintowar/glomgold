@@ -6,6 +6,8 @@ import io.github.pintowar.glomgold.dto.ImportPreviewRow
 import io.github.pintowar.glomgold.dto.ImportResult
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemOrigin
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.model.toPeriodMonth
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.service.parser.CsvImportParser
 import io.github.pintowar.glomgold.service.parser.OfxImportParser
@@ -62,7 +64,7 @@ class ImportService(
                     it.description!!.trim(),
                     it.value!!,
                     it.itemType!!,
-                    it.period ?: YearMonth.now(),
+                    it.date?.toPeriod() ?: (it.period ?: YearMonth.now()).toPeriod(),
                     userId,
                     accountId,
                     origin
@@ -88,7 +90,7 @@ class ImportService(
             }
         }
         if (toSave.isNotEmpty()) itemRepository.saveAll(toSave).toList()
-        val periods = toSave.map { it.period }.distinct().sorted()
+        val periods = toSave.map { it.period.toPeriodMonth() }.distinct().sorted()
         return ImportResult(toSave.size, skipped, errors, periods)
     }
 }

@@ -3,6 +3,7 @@ package io.github.pintowar.glomgold.controller
 import io.github.pintowar.glomgold.dto.ItemCommand
 import io.github.pintowar.glomgold.dto.toCommand
 import io.github.pintowar.glomgold.model.Item
+import io.github.pintowar.glomgold.model.toPeriodMonth
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
@@ -12,6 +13,7 @@ import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Patch
 import io.micronaut.http.annotation.PathVariable
 import io.micronaut.http.annotation.Post
+import java.time.YearMonth
 
 @Controller("/api/items")
 class ItemController(
@@ -22,6 +24,15 @@ class ItemController(
     override fun dtoToEntity(dto: ItemCommand): Item = dto.toItem()
 
     override fun entityToDto(entity: Item): ItemCommand = entity.toCommand()
+
+    override fun updateEntityFromDto(
+        entity: Item,
+        dto: ItemCommand
+    ): Item =
+        dto.toItem().apply {
+            // keep the imported day when the admin edit does not change the month
+            if (entity.period.toPeriodMonth() == YearMonth.of(dto.year, dto.month)) period = entity.period
+        }
 
     @Post("/")
     override suspend fun create(

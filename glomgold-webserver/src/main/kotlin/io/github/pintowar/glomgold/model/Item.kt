@@ -10,7 +10,7 @@ import io.micronaut.data.model.naming.NamingStrategies.UnderScoreSeparatedLowerC
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import java.math.BigDecimal
-import java.time.YearMonth
+import java.time.Instant
 
 @ReflectiveAccess
 @Indexes(
@@ -22,7 +22,7 @@ data class Item(
     @field:NotBlank var description: String,
     var value: BigDecimal,
     var itemType: ItemType,
-    @field:TypeDef(type = DataType.TIMESTAMP) var period: YearMonth,
+    @field:TypeDef(type = DataType.TIMESTAMP) var period: Instant,
     @field:NotNull var userId: Long,
     @field:NotNull var accountId: Long,
     var origin: ItemOrigin = ItemOrigin.MANUAL,

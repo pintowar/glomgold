@@ -6,6 +6,7 @@ import io.github.pintowar.glomgold.dto.RefinePaginateQuery
 import io.github.pintowar.glomgold.dto.toCommand
 import io.github.pintowar.glomgold.model.Account
 import io.github.pintowar.glomgold.model.AccountType
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
@@ -131,7 +132,7 @@ class ItemControllerTest(
             val token = authCookie(authClient, testUsername)
 
             allItems.forEach { item ->
-                val now = YearMonth.now()
+                val now = YearMonth.now().toPeriod()
                 val updatedItem =
                     item.apply {
                         description = "new desc"

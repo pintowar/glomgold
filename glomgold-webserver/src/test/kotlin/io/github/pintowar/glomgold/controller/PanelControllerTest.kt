@@ -16,6 +16,8 @@ import io.github.pintowar.glomgold.model.CategoryGroup
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.model.toPeriodMonth
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryGroupRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
@@ -93,7 +95,7 @@ class PanelControllerTest(
                 .mapIndexed { idx, item ->
                     item.apply {
                         value = BigDecimal(if (idx % 2 == 0) 500 else 300)
-                        period = actualPeriod
+                        period = actualPeriod.toPeriod()
                         itemType = if (idx % 2 == 0) ItemType.EXPENSE else ItemType.INCOME
                     }
                 }.let { items -> itemRepo.saveAll(items + items).collect() }
@@ -148,7 +150,7 @@ class PanelControllerTest(
                         cb.equal(root.get<String>("description"), desc)
                     }
 
-                item?.period shouldBe actualPeriod
+                item?.period shouldBe actualPeriod.toPeriod()
                 item?.value shouldBe BigDecimal("9.99")
             }
 
@@ -156,7 +158,14 @@ class PanelControllerTest(
                 val newDesc = "Other description"
                 val item =
                     itemRepo.save(
-                        Item("Some Item", BigDecimal("9.99"), ItemType.EXPENSE, actualPeriod, userId, accountId)
+                        Item(
+                            "Some Item",
+                            BigDecimal("9.99"),
+                            ItemType.EXPENSE,
+                            actualPeriod.toPeriod(),
+                            userId,
+                            accountId
+                        )
                     )
                 val editedItem = ItemBody(actualPeriod, newDesc, BigDecimal("19.99"), ItemType.EXPENSE, accountId)
                 val result = panelClient.editItem(token, item.id!!, editedItem)
@@ -168,14 +177,21 @@ class PanelControllerTest(
                         cb.equal(root.get<String>("description"), newDesc)
                     }
 
-                foundItem?.period shouldBe actualPeriod
+                foundItem?.period shouldBe actualPeriod.toPeriod()
                 foundItem?.value shouldBe BigDecimal("19.99")
             }
 
             it("invalid edit item") {
                 val item =
                     itemRepo.save(
-                        Item("Some Item", BigDecimal("9.99"), ItemType.EXPENSE, actualPeriod, userId, accountId)
+                        Item(
+                            "Some Item",
+                            BigDecimal("9.99"),
+                            ItemType.EXPENSE,
+                            actualPeriod.toPeriod(),
+                            userId,
+                            accountId
+                        )
                     )
                 val editedItem =
                     ItemBody(actualPeriod, "Other description", BigDecimal("19.99"), ItemType.EXPENSE, accountId)
@@ -187,7 +203,14 @@ class PanelControllerTest(
             it("remove item") {
                 val item =
                     itemRepo.save(
-                        Item("Some Item", BigDecimal("9.99"), ItemType.EXPENSE, actualPeriod, userId, accountId)
+                        Item(
+                            "Some Item",
+                            BigDecimal("9.99"),
+                            ItemType.EXPENSE,
+                            actualPeriod.toPeriod(),
+                            userId,
+                            accountId
+                        )
                     )
                 val result = panelClient.removeItem(token, item.id!!)
 
@@ -199,7 +222,14 @@ class PanelControllerTest(
             it("invalid remove item") {
                 val item =
                     itemRepo.save(
-                        Item("Some Item", BigDecimal("9.99"), ItemType.EXPENSE, actualPeriod, userId, accountId)
+                        Item(
+                            "Some Item",
+                            BigDecimal("9.99"),
+                            ItemType.EXPENSE,
+                            actualPeriod.toPeriod(),
+                            userId,
+                            accountId
+                        )
                     )
                 val result = panelClient.removeItem(token, item.id!! + 1) // non existent id
 
@@ -213,12 +243,12 @@ class PanelControllerTest(
                     fakeItems(userId, accountId, totalItems).map { item ->
                         item.apply {
                             value = BigDecimal(500)
-                            period = actualPeriod
+                            period = actualPeriod.toPeriod()
                         }
                     }
                 val nextItems =
                     actualItems.take(totalItemsNextMonth).map {
-                        it.copy(value = BigDecimal(300), period = actualPeriod.plusMonths(1))
+                        it.copy(value = BigDecimal(300), period = actualPeriod.plusMonths(1).toPeriod())
                     }
                 itemRepo.saveAll(nextItems).collect()
 
@@ -226,7 +256,13 @@ class PanelControllerTest(
                     panelClient.copyItems(
                         token,
                         actualItems.map {
-                            ItemBody(it.period, it.description, it.value, ItemType.EXPENSE, it.accountId)
+                            ItemBody(
+                                it.period.toPeriodMonth(),
+                                it.description,
+                                it.value,
+                                ItemType.EXPENSE,
+                                it.accountId
+                            )
                         }
                     )
 
@@ -235,7 +271,7 @@ class PanelControllerTest(
                 val foundItems =
                     itemRepo
                         .findAll { root, cb ->
-                            cb.equal(root.get<String>("period"), actualPeriod.plusMonths(1))
+                            cb.equal(root.get<String>("period"), actualPeriod.plusMonths(1).toPeriod())
                         }.toList()
 
                 foundItems.size shouldBe (totalItems)
@@ -257,7 +293,7 @@ class PanelControllerTest(
                 .mapIndexed { idx, item ->
                     item.apply {
                         value = BigDecimal(if (idx % 2 == 0) 500 else 300)
-                        period = actualPeriod.plusMonths(if (idx % 2 == 0) 0 else 1)
+                        period = actualPeriod.plusMonths(if (idx % 2 == 0) 0 else 1).toPeriod()
                         itemType = ItemType.INCOME
                     }
                 }.let { items -> itemRepo.saveAll(items + items).collect() }

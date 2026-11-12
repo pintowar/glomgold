@@ -10,6 +10,8 @@ import io.github.pintowar.glomgold.dto.PanelOverallReport
 import io.github.pintowar.glomgold.dto.ProfileInfo
 import io.github.pintowar.glomgold.dto.UpdateProfile
 import io.github.pintowar.glomgold.model.ItemOrigin
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.model.toPeriodMonth
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
@@ -205,7 +207,7 @@ class PanelController(
             }
         val itemsToCopy =
             resolved
-                .groupBy { it.period }
+                .groupBy { it.period.toPeriodMonth() }
                 .flatMap { (period, periodItems) ->
                     val nextPeriod = period.plusMonths(1)
                     val nextItemsDesc =
@@ -216,7 +218,9 @@ class PanelController(
                                     .map { it.description }
                                     .toList()
                             }.toSet()
-                    periodItems.filter { it.description !in nextItemsDesc }.map { it.copy(period = nextPeriod) }
+                    periodItems
+                        .filter { it.description !in nextItemsDesc }
+                        .map { it.copy(period = nextPeriod.toPeriod()) }
                 }
         if (itemsToCopy.isNotEmpty()) itemRepository.saveAll(itemsToCopy).toList()
         return HttpResponse.ok()

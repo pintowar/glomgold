@@ -4,6 +4,7 @@ import io.github.pintowar.glomgold.dto.PanelAnnualReport
 import io.github.pintowar.glomgold.dto.PanelInfo
 import io.github.pintowar.glomgold.dto.PanelOverallReport
 import io.github.pintowar.glomgold.model.ItemType
+import io.github.pintowar.glomgold.model.toPeriodMonth
 import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
@@ -42,7 +43,7 @@ class PanelService(
                     .toList()
                     .map { item ->
                         Triple(
-                            item.period,
+                            item.period.toPeriodMonth(),
                             item.categoryId?.let { categoryNames[it] } ?: uncategorized,
                             if (item.itemType == ItemType.EXPENSE) -item.value else item.value
                         )
