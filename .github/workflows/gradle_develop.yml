@@ -35,7 +35,8 @@ jobs:
 
       - name: Running gradle task
         run: |
-          ./gradlew clean :glomgold-webserver:coverageReport sonar --scan \
+          ./gradlew clean :glomgold-webserver:coverageReport :glomgold-webclient:test
+          ./gradlew sonar --scan \
           -Dscan.tag.CI \
           -Dscan.tag.${{ github.event_name }} \
           -Dscan.value.Job-ID=${{ github.run_id }} \
