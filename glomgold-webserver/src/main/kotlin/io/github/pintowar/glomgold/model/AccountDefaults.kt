@@ -1,12 +1,11 @@
 package io.github.pintowar.glomgold.model
 
-import java.util.Currency
 import java.util.Locale
 
 object AccountDefaults {
     fun defaultName(locale: Locale): String = if (locale.language.lowercase() == "pt") "Conta Corrente" else "Checking"
 
-    fun defaultCurrency(locale: Locale): String = Currency.getInstance(locale).currencyCode
+    fun defaultCurrency(locale: Locale): String = currencyFor(locale).currencyCode
 
     fun checking(
         locale: Locale,

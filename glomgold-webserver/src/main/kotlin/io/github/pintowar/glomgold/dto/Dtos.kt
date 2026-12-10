@@ -11,6 +11,7 @@ import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemOrigin
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.defaultLocale
 import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.model.toPeriodDate
 import io.micronaut.core.annotation.Introspected
@@ -286,7 +287,7 @@ data class UserCommand(
     @field:Email var email: String,
     var enabled: Boolean = true,
     var admin: Boolean = false,
-    var locale: Locale = Locale.getDefault(),
+    var locale: Locale = defaultLocale(),
     var timezone: ZoneId = ZoneId.systemDefault()
 ) {
     fun toUser() =
