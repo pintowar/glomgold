@@ -8,6 +8,7 @@ import io.github.pintowar.glomgold.model.Account
 import io.github.pintowar.glomgold.model.AccountType
 import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
+import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
 import io.kotest.core.spec.style.DescribeSpec
@@ -34,6 +35,7 @@ import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 @MicronautTest(transactional = false)
@@ -151,6 +153,35 @@ class ItemControllerTest(
                 resp.description shouldBe "new desc"
                 resp.period shouldBe now
                 resp.value shouldBe BigDecimal("9.99")
+            }
+        }
+
+        describe("admin period editing") {
+            val controller =
+                ItemController(
+                    mock<ItemRepository>(),
+                    mock<AccountRepository>(),
+                    mock<CategoryRepository>()
+                )
+            val item =
+                fakeItems(userId = 1L, accountId = 1L, numItems = 1)
+                    .first()
+                    .copy(period = LocalDateTime.of(2026, 9, 15, 14, 30))
+
+            it("keeps an imported mid-month period when the year and month are unchanged") {
+                val dto = item.toCommand().copy(year = 2026, month = 9)
+
+                val updated = controller.updateEntityFromDto(item, dto)
+
+                updated.period shouldBe LocalDateTime.of(2026, 9, 15, 14, 30)
+            }
+
+            it("resets the period when the admin moves the item to another month") {
+                val dto = item.toCommand().copy(year = 2026, month = 10)
+
+                val updated = controller.updateEntityFromDto(item, dto)
+
+                updated.period shouldBe LocalDateTime.of(2026, 10, 1, 0, 0)
             }
         }
 

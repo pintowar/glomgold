@@ -39,6 +39,11 @@ class ImportParserSupportTest :
             parseDateTime("05/09/2026", "dd/MM/yyyy")!!.dateTime shouldBe LocalDateTime.of(2026, 9, 5, 0, 0)
         }
 
+        "custom pattern wins over ISO-shaped dates" {
+            val parsed = parseDateTime("2026-09-05", "yyyy-dd-MM")!!
+            parsed.dateTime shouldBe LocalDateTime.of(2026, 5, 9, 0, 0)
+        }
+
         "parseDateTime marks date-only values without time" {
             parseDateTime("2026-09-05", "yyyy-MM-dd")!!.hasTime shouldBe false
             parseDateTime("2026-09-05 13:45:00", "yyyy-MM-dd")!!.hasTime shouldBe true
@@ -71,6 +76,9 @@ class ImportParserSupportTest :
             parseOfxDateTime("20260910120000[-3:BRT]")!!.offset shouldBe ZoneOffset.ofHours(-3)
             parseOfxDateTime("20260910120000[-03:00]")!!.offset shouldBe ZoneOffset.ofHoursMinutes(-3, 0)
             parseOfxDateTime("20260910120000[+5.30:IST]")!!.offset shouldBe ZoneOffset.ofHoursMinutes(5, 30)
+            parseOfxDateTime("20260910120000[+5:30:IST]")!!.offset shouldBe ZoneOffset.ofHoursMinutes(5, 30)
+            parseOfxDateTime("20260910120000[-3.30:NST]")!!.offset shouldBe ZoneOffset.ofHoursMinutes(-3, -30)
+            parseOfxDateTime("20260910120000[-3:30:NST]")!!.offset shouldBe ZoneOffset.ofHoursMinutes(-3, -30)
             parseOfxDateTime("20260910120000[-3.00:BRT]")!!.offset shouldBe ZoneOffset.ofHoursMinutes(-3, 0)
             parseOfxDateTime("20260910120000[0:GMT]")!!.offset shouldBe ZoneOffset.UTC
             parseOfxDateTime("20260910120000")!!.offset shouldBe null
@@ -79,6 +87,11 @@ class ImportParserSupportTest :
         "marks ofx date-only values without time" {
             parseOfxDateTime("20260910")!!.hasTime shouldBe false
             parseOfxDateTime("20260910120000")!!.hasTime shouldBe true
+        }
+
+        "rejects impossible ofx calendar dates without failing the file" {
+            parseOfxDateTime("20260230") shouldBe null
+            parseOfxDateTime("20260910250000") shouldBe null
         }
 
         "resolves same-offset values without changing the wall clock" {
