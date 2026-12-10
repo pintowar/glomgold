@@ -79,14 +79,20 @@ jacoco {
     toolVersion = libs.versions.jacoco.get()
 }
 
+val useNative = project.hasProperty("native")
+
 tasks.test {
     jvmArgs = defaultJvmArgs.filterNot { it.contains("micronaut.environments") }
     useJUnitPlatform()
-    finalizedBy(tasks.jacocoTestReport)
+    if (!useNative) {
+        finalizedBy(tasks.jacocoTestReport)
+    }
 }
 
 tasks.jacocoTestReport {
-    dependsOn(tasks.test) // tests are required to run before generating the report
+    // tests are required to run before generating the report;
+    // in native mode, mirror the native test binary instead of the JVM test task
+    setDependsOn(if (useNative) listOf(tasks.named("nativeTest")) else listOf(tasks.test))
     reports {
         xml.required.set(true)
         html.required.set(true)
@@ -153,7 +159,7 @@ tasks {
     }
 
     register("coverageReport") {
-        dependsOn("test", "jacocoTestReport")
+        dependsOn(if (useNative) "nativeTest" else "test", "jacocoTestReport")
         doLast {
             logger.quiet("Finishing Coverage Report!!")
         }
