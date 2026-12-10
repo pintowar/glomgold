@@ -7,6 +7,35 @@
           "name": "INSTANCE"
         }
       ]
+    },
+    {
+      "type": "kotlin.collections.EmptyList"
+    },
+    {
+      "type": "kotlin.collections.EmptyMap"
+    },
+    {
+      "type": "kotlin.collections.EmptySet"
+    },
+    {
+      "type": "io.github.pintowar.glomgold.controller.ItemControllerTest$1$2$Page",
+      "allDeclaredFields": true,
+      "allDeclaredMethods": true,
+      "allDeclaredConstructors": true
+    }
+  ],
+  "resources": [
+    {
+      "glob": "locales/*.json"
+    },
+    {
+      "glob": "locales/*/*.json"
+    },
+    {
+      "glob": "locales/*/*.yml"
+    },
+    {
+      "glob": "locales/*/*.yaml"
     }
   ]
 }
