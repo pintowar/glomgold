@@ -31,7 +31,7 @@ data class User(
     @field:NotBlank var passwordHash: String = "",
     var enabled: Boolean = true,
     var admin: Boolean = false,
-    @field:NotNull var locale: Locale = Locale.getDefault(),
+    @field:NotNull var locale: Locale = defaultLocale(),
     @field:TypeDef(type = DataType.STRING)
     @field:NotNull
     var timezone: ZoneId = ZoneId.systemDefault()
@@ -56,7 +56,7 @@ data class User(
     fun roles() = listOf(if (admin) "ROLE_ADMIN" else "ROLE_USER")
 
     fun attributes() =
-        Currency.getInstance(locale).let { currency ->
+        currencyFor(locale).let { currency ->
             mapOf(
                 "userId" to id,
                 "name" to name,

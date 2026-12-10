@@ -10,15 +10,22 @@ import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.time.YearMonth
+import java.time.ZoneId
 
 @Singleton
 class OfxImportParser {
-    fun preview(bytes: ByteArray): ImportPreviewResponse {
-        val rows = parseRows(decodeBytes(bytes))
+    fun preview(
+        bytes: ByteArray,
+        userZone: ZoneId = ZoneId.of("UTC")
+    ): ImportPreviewResponse {
+        val rows = parseRows(decodeBytes(bytes), userZone)
         return ImportPreviewResponse(emptyList(), false, rows, groupPeriods(rows), ItemOrigin.OFX)
     }
 
-    private fun parseRows(text: String): List<ImportPreviewRow> {
+    private fun parseRows(
+        text: String,
+        userZone: ZoneId
+    ): List<ImportPreviewRow> {
         val blocks = Regex("(?is)<STMTTRN>(.*?)</STMTTRN>").findAll(text).map { it.groupValues[1] }.toList()
         if (blocks.isEmpty()) return listOf(ImportPreviewRow(error = "No transactions found in OFX file"))
         return blocks.mapNotNull { block ->
@@ -43,8 +50,9 @@ class OfxImportParser {
             // Transaction type follows the amount sign; TRNTYPE is ignored
             // (banks are inconsistent with it).
             val itemType = if (signed < BigDecimal.ZERO) ItemType.EXPENSE else ItemType.INCOME
-            val date = parseDate(dateRaw, "yyyyMMdd")
-            if (date == null) return@mapNotNull ImportPreviewRow(error = "Invalid date: $dateRaw")
+            val parsed = parseOfxDateTime(dateRaw)
+            if (parsed == null) return@mapNotNull ImportPreviewRow(error = "Invalid date: $dateRaw")
+            val date = resolveImportedDateTime(parsed, userZone)
             ImportPreviewRow(
                 raw = mapOf("TRNTYPE" to tag("TRNTYPE"), "DTPOSTED" to dateRaw, "TRNAMT" to amountRaw, "MEMO" to desc),
                 description = desc,

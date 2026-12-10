@@ -6,7 +6,14 @@ import { RefineKbar, RefineKbarProvider } from "@refinedev/kbar";
 import { ErrorComponent, ThemedLayout, ThemedSider, ThemedTitle, useNotificationProvider } from "@refinedev/antd";
 import { App as AntdApp } from "antd";
 import "@refinedev/antd/dist/reset.css";
-import { UsergroupAddOutlined, ShopOutlined, DashboardOutlined } from "@ant-design/icons";
+import {
+  UsergroupAddOutlined,
+  ShopOutlined,
+  DashboardOutlined,
+  BankOutlined,
+  TagsOutlined,
+  FolderOutlined,
+} from "@ant-design/icons";
 
 import routerBindings, {
   CatchAllNavigate,
@@ -25,14 +32,24 @@ import { LocaleProvider, useLocale } from "./i18n/LocaleContext";
 import { buildI18nProvider } from "./i18n/provider";
 import { normalizeLang } from "./i18n/locale";
 
-import { ItemList, ItemEdit, ItemShow } from "./pages/admin/items";
+import { ItemList, ItemEdit, ItemShow, ItemCreate } from "./pages/admin/items";
+import { AccountList, AccountCreate, AccountEdit } from "./pages/admin/accounts";
+import { CategoryList, CategoryCreate, CategoryEdit } from "./pages/admin/categories";
+import { CategoryGroupList, CategoryGroupCreate, CategoryGroupEdit } from "./pages/admin/category-groups";
 import { UserList, UserCreate, UserEdit, UserShow } from "./pages/admin/users";
 import { DashboardPage } from "./pages/admin/dashboard";
 
 import { Login } from "./pages/login";
 
 import { PanelLayout } from "./pages/panel/layout";
-import { ControlPanel, ReportPanel, ProfilePanel, OverallReportPanel } from "./pages/panel";
+import {
+  ControlPanel,
+  ReportPanel,
+  ProfilePanel,
+  OverallReportPanel,
+  AccountsPanel,
+  CategoriesPanel,
+} from "./pages/panel";
 
 import logoCollapsed from "./assets/images/glomgold-logo-collapsed.png";
 
@@ -41,8 +58,8 @@ const accessControlProvider = {
     const roles = ((await authProvider.getPermissions?.()) ?? []) as string[];
 
     const isAdmin = roles.includes("ROLE_ADMIN");
-    const isAdminResource = ["dashboard", "users", "items"].includes(resource ?? "");
-    return { can: isAdmin || !isAdminResource };
+    const adminResources = ["dashboard", "users", "items", "accounts", "categories", "category-groups"];
+    return { can: isAdmin || !adminResources.includes(resource ?? "") };
   },
 };
 
@@ -77,11 +94,40 @@ const resources = [
   {
     name: "items",
     list: "/admin/items",
+    create: "/admin/items/create",
     edit: "/admin/items/edit/:id",
     show: "/admin/items/show/:id",
     meta: {
       icon: <ShopOutlined />,
       canDelete: true,
+    },
+  },
+  {
+    name: "accounts",
+    list: "/admin/accounts",
+    create: "/admin/accounts/create",
+    edit: "/admin/accounts/edit/:id",
+    meta: {
+      icon: <BankOutlined />,
+      canDelete: true,
+    },
+  },
+  {
+    name: "categories",
+    list: "/admin/categories",
+    create: "/admin/categories/create",
+    edit: "/admin/categories/edit/:id",
+    meta: {
+      icon: <TagsOutlined />,
+    },
+  },
+  {
+    name: "category-groups",
+    list: "/admin/category-groups",
+    create: "/admin/category-groups/create",
+    edit: "/admin/category-groups/edit/:id",
+    meta: {
+      icon: <FolderOutlined />,
     },
   },
 ];
@@ -150,8 +196,24 @@ function InnerApp() {
           </Route>
           <Route path="items">
             <Route index element={<ItemList />} />
+            <Route path="create" element={<ItemCreate />} />
             <Route path="edit/:id" element={<ItemEdit />} />
             <Route path="show/:id" element={<ItemShow />} />
+          </Route>
+          <Route path="accounts">
+            <Route index element={<AccountList />} />
+            <Route path="create" element={<AccountCreate />} />
+            <Route path="edit/:id" element={<AccountEdit />} />
+          </Route>
+          <Route path="categories">
+            <Route index element={<CategoryList />} />
+            <Route path="create" element={<CategoryCreate />} />
+            <Route path="edit/:id" element={<CategoryEdit />} />
+          </Route>
+          <Route path="category-groups">
+            <Route index element={<CategoryGroupList />} />
+            <Route path="create" element={<CategoryGroupCreate />} />
+            <Route path="edit/:id" element={<CategoryGroupEdit />} />
           </Route>
           <Route path="*" element={<ErrorComponent />} />
         </Route>
@@ -170,6 +232,8 @@ function InnerApp() {
           <Route index element={<ControlPanel />} />
           <Route path="yearly-report" element={<ReportPanel />} />
           <Route path="overall-report" element={<OverallReportPanel />} />
+          <Route path="accounts" element={<AccountsPanel />} />
+          <Route path="categories" element={<CategoriesPanel />} />
           <Route path="profile" element={<ProfilePanel />} />
         </Route>
         <Route

@@ -2,14 +2,25 @@ package io.github.pintowar.glomgold.controller
 
 import io.github.pintowar.glomgold.dto.BalancePercent
 import io.github.pintowar.glomgold.dto.BalanceSummary
+import io.github.pintowar.glomgold.dto.CategoryCommand
+import io.github.pintowar.glomgold.dto.CategoryGroupCommand
 import io.github.pintowar.glomgold.dto.ItemBody
 import io.github.pintowar.glomgold.dto.PanelAnnualReport
 import io.github.pintowar.glomgold.dto.PanelInfo
 import io.github.pintowar.glomgold.dto.ProfileInfo
 import io.github.pintowar.glomgold.dto.UpdateProfile
+import io.github.pintowar.glomgold.model.Account
+import io.github.pintowar.glomgold.model.AccountType
+import io.github.pintowar.glomgold.model.Category
+import io.github.pintowar.glomgold.model.CategoryGroup
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.model.toPeriodMonth
+import io.github.pintowar.glomgold.repo.AccountRepository
+import io.github.pintowar.glomgold.repo.CategoryGroupRepository
+import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -43,19 +54,30 @@ import java.util.Locale
 @MicronautTest(transactional = false)
 class PanelControllerTest(
     private val userRepo: UserRepository,
+    private val accountRepo: AccountRepository,
     private val itemRepo: ItemRepository,
+    private val categoryRepo: CategoryRepository,
+    private val groupRepo: CategoryGroupRepository,
     private val authClient: AuthClient,
     private val panelClient: PanelClient
 ) : DescribeSpec({
 
         val users = HashMap<String, User>()
+        val accounts = HashMap<String, Account>()
 
         beforeSpec {
+            itemRepo.deleteAll()
+            categoryRepo.deleteAll()
+            groupRepo.deleteAll()
+            accountRepo.deleteAll()
             userRepo.deleteAll()
             val userList =
                 listOf("admin", "donald")
                     .associateWith { userRepo.save(fakeUsers().getValue(it)) }
             users.putAll(userList)
+            userList.forEach { (username, user) ->
+                accounts[username] = accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, user.id!!))
+            }
         }
 
         beforeContainer { itemRepo.deleteAll() }
@@ -63,16 +85,17 @@ class PanelControllerTest(
         describe("panel operations - show panel") {
             val testUsername = "admin"
             val userId = users.getValue(testUsername).id!!
+            val accountId = accounts.getValue(testUsername).id!!
             val token = authCookie(authClient, testUsername)
             val totalItems = 10
             val actualPeriod = YearMonth.now()
             val periodFmt = DateTimeFormatter.ofPattern("yyyy-MM")
 
-            fakeItems(userId, totalItems / 2)
+            fakeItems(userId, accountId, totalItems / 2)
                 .mapIndexed { idx, item ->
                     item.apply {
                         value = BigDecimal(if (idx % 2 == 0) 500 else 300)
-                        period = actualPeriod
+                        period = actualPeriod.toPeriod()
                         itemType = if (idx % 2 == 0) ItemType.EXPENSE else ItemType.INCOME
                     }
                 }.let { items -> itemRepo.saveAll(items + items).collect() }
@@ -109,6 +132,7 @@ class PanelControllerTest(
         describe("panel operations - edit panel") {
             val testUsername = "admin"
             val userId = users.getValue(testUsername).id!!
+            val accountId = accounts.getValue(testUsername).id!!
             val token = authCookie(authClient, testUsername)
             val actualPeriod = YearMonth.now()
 
@@ -116,7 +140,7 @@ class PanelControllerTest(
 
             it("adding item") {
                 val desc = "Some Item"
-                val addedItem = ItemBody(actualPeriod, desc, BigDecimal("9.99"), ItemType.EXPENSE)
+                val addedItem = ItemBody(actualPeriod, desc, BigDecimal("9.99"), ItemType.EXPENSE, accountId)
                 val result = panelClient.addItem(token, addedItem)
 
                 result.status shouldBe HttpStatus.OK
@@ -126,14 +150,24 @@ class PanelControllerTest(
                         cb.equal(root.get<String>("description"), desc)
                     }
 
-                item?.period shouldBe actualPeriod
+                item?.period shouldBe actualPeriod.toPeriod()
                 item?.value shouldBe BigDecimal("9.99")
             }
 
             it("edit item") {
                 val newDesc = "Other description"
-                val item = itemRepo.save(Item("Some Item", BigDecimal("9.99"), ItemType.EXPENSE, actualPeriod, userId))
-                val editedItem = ItemBody(actualPeriod, newDesc, BigDecimal("19.99"), ItemType.EXPENSE)
+                val item =
+                    itemRepo.save(
+                        Item(
+                            "Some Item",
+                            BigDecimal("9.99"),
+                            ItemType.EXPENSE,
+                            actualPeriod.toPeriod(),
+                            userId,
+                            accountId
+                        )
+                    )
+                val editedItem = ItemBody(actualPeriod, newDesc, BigDecimal("19.99"), ItemType.EXPENSE, accountId)
                 val result = panelClient.editItem(token, item.id!!, editedItem)
 
                 result.status shouldBe HttpStatus.OK
@@ -143,20 +177,41 @@ class PanelControllerTest(
                         cb.equal(root.get<String>("description"), newDesc)
                     }
 
-                foundItem?.period shouldBe actualPeriod
+                foundItem?.period shouldBe actualPeriod.toPeriod()
                 foundItem?.value shouldBe BigDecimal("19.99")
             }
 
             it("invalid edit item") {
-                val item = itemRepo.save(Item("Some Item", BigDecimal("9.99"), ItemType.EXPENSE, actualPeriod, userId))
-                val editedItem = ItemBody(actualPeriod, "Other description", BigDecimal("19.99"), ItemType.EXPENSE)
+                val item =
+                    itemRepo.save(
+                        Item(
+                            "Some Item",
+                            BigDecimal("9.99"),
+                            ItemType.EXPENSE,
+                            actualPeriod.toPeriod(),
+                            userId,
+                            accountId
+                        )
+                    )
+                val editedItem =
+                    ItemBody(actualPeriod, "Other description", BigDecimal("19.99"), ItemType.EXPENSE, accountId)
                 val result = panelClient.editItem(token, item.id!! + 1, editedItem) // non existent id
 
                 result.status shouldBe HttpStatus.NOT_FOUND
             }
 
             it("remove item") {
-                val item = itemRepo.save(Item("Some Item", BigDecimal("9.99"), ItemType.EXPENSE, actualPeriod, userId))
+                val item =
+                    itemRepo.save(
+                        Item(
+                            "Some Item",
+                            BigDecimal("9.99"),
+                            ItemType.EXPENSE,
+                            actualPeriod.toPeriod(),
+                            userId,
+                            accountId
+                        )
+                    )
                 val result = panelClient.removeItem(token, item.id!!)
 
                 result.status shouldBe HttpStatus.OK
@@ -165,7 +220,17 @@ class PanelControllerTest(
             }
 
             it("invalid remove item") {
-                val item = itemRepo.save(Item("Some Item", BigDecimal("9.99"), ItemType.EXPENSE, actualPeriod, userId))
+                val item =
+                    itemRepo.save(
+                        Item(
+                            "Some Item",
+                            BigDecimal("9.99"),
+                            ItemType.EXPENSE,
+                            actualPeriod.toPeriod(),
+                            userId,
+                            accountId
+                        )
+                    )
                 val result = panelClient.removeItem(token, item.id!! + 1) // non existent id
 
                 result.status shouldBe HttpStatus.NOT_FOUND
@@ -175,15 +240,15 @@ class PanelControllerTest(
                 val totalItems = 5
                 val totalItemsNextMonth = 2
                 val actualItems =
-                    fakeItems(userId, totalItems).map { item ->
+                    fakeItems(userId, accountId, totalItems).map { item ->
                         item.apply {
                             value = BigDecimal(500)
-                            period = actualPeriod
+                            period = actualPeriod.toPeriod()
                         }
                     }
                 val nextItems =
                     actualItems.take(totalItemsNextMonth).map {
-                        it.copy(value = BigDecimal(300), period = actualPeriod.plusMonths(1))
+                        it.copy(value = BigDecimal(300), period = actualPeriod.plusMonths(1).toPeriod())
                     }
                 itemRepo.saveAll(nextItems).collect()
 
@@ -191,7 +256,13 @@ class PanelControllerTest(
                     panelClient.copyItems(
                         token,
                         actualItems.map {
-                            ItemBody(it.period, it.description, it.value, ItemType.EXPENSE)
+                            ItemBody(
+                                it.period.toPeriodMonth(),
+                                it.description,
+                                it.value,
+                                ItemType.EXPENSE,
+                                it.accountId
+                            )
                         }
                     )
 
@@ -200,7 +271,7 @@ class PanelControllerTest(
                 val foundItems =
                     itemRepo
                         .findAll { root, cb ->
-                            cb.equal(root.get<String>("period"), actualPeriod.plusMonths(1))
+                            cb.equal(root.get<String>("period"), actualPeriod.plusMonths(1).toPeriod())
                         }.toList()
 
                 foundItems.size shouldBe (totalItems)
@@ -212,16 +283,17 @@ class PanelControllerTest(
         describe("panel operations - show report") {
             val testUsername = "admin"
             val userId = users.getValue(testUsername).id!!
+            val accountId = accounts.getValue(testUsername).id!!
             val token = authCookie(authClient, testUsername)
             val totalItems = 5
             val expectedCols = 12
             val actualPeriod = YearMonth.now().withMonth(6)
 
-            fakeItems(userId, totalItems)
+            fakeItems(userId, accountId, totalItems)
                 .mapIndexed { idx, item ->
                     item.apply {
                         value = BigDecimal(if (idx % 2 == 0) 500 else 300)
-                        period = actualPeriod.plusMonths(if (idx % 2 == 0) 0 else 1)
+                        period = actualPeriod.plusMonths(if (idx % 2 == 0) 0 else 1).toPeriod()
                         itemType = ItemType.INCOME
                     }
                 }.let { items -> itemRepo.saveAll(items + items).collect() }
@@ -318,6 +390,30 @@ class PanelControllerTest(
                 (timezones.body.get().isNotEmpty()) shouldBe true
             }
         }
+
+        describe("panel operations - categories") {
+            it("returns only the logged user's categories and groups") {
+                val adminId = users.getValue("admin").id!!
+                val donaldId = users.getValue("donald").id!!
+                categoryRepo.save(Category("Admin category", userId = adminId))
+                categoryRepo.save(Category("Donald category", userId = donaldId))
+                groupRepo.save(CategoryGroup("Admin group", userId = adminId))
+                groupRepo.save(CategoryGroup("Donald group", userId = donaldId))
+
+                val donaldToken = authCookie(authClient, "donald")
+
+                panelClient
+                    .categories(donaldToken)
+                    .body
+                    .get()
+                    .map { it.name } shouldBe listOf("Donald category")
+                panelClient
+                    .categoryGroups(donaldToken)
+                    .body
+                    .get()
+                    .map { it.name } shouldBe listOf("Donald group")
+            }
+        }
     })
 
 @Client("/api/panel")
@@ -328,10 +424,11 @@ interface PanelClient {
         @QueryValue period: String? = null
     ): HttpResponse<PanelInfo>
 
-    @Get("/yearly-report{?year}")
+    @Get("/yearly-report{?year,byCategory}")
     suspend fun report(
         @Header(HttpHeaders.COOKIE) auth: String,
-        @QueryValue year: Int? = null
+        @QueryValue year: Int? = null,
+        @QueryValue byCategory: Boolean? = null
     ): HttpResponse<PanelAnnualReport>
 
     @Post("/add-item")
@@ -379,4 +476,14 @@ interface PanelClient {
     suspend fun timezones(
         @Header(HttpHeaders.COOKIE) auth: String
     ): HttpResponse<List<String>>
+
+    @Get("/categories")
+    suspend fun categories(
+        @Header(HttpHeaders.COOKIE) auth: String
+    ): HttpResponse<List<CategoryCommand>>
+
+    @Get("/category-groups")
+    suspend fun categoryGroups(
+        @Header(HttpHeaders.COOKIE) auth: String
+    ): HttpResponse<List<CategoryGroupCommand>>
 }

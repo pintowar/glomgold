@@ -3,10 +3,17 @@ package io.github.pintowar.glomgold.dto
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonSetter
 import com.fasterxml.jackson.annotation.Nulls
+import io.github.pintowar.glomgold.model.Account
+import io.github.pintowar.glomgold.model.AccountType
+import io.github.pintowar.glomgold.model.Category
+import io.github.pintowar.glomgold.model.CategoryGroup
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemOrigin
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.defaultLocale
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.model.toPeriodDate
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.core.annotation.ReflectiveAccess
 import io.micronaut.data.annotation.TypeDef
@@ -18,6 +25,7 @@ import io.micronaut.http.annotation.QueryValue
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -99,21 +107,55 @@ data class UpdateProfile(
 
 @ReflectiveAccess
 @Introspected
+data class AccountCommand(
+    val id: Long? = null,
+    val version: Int? = null,
+    @field:NotBlank var name: String,
+    var currency: String = "",
+    var type: AccountType = AccountType.CHECKING,
+    var userId: Long? = null
+) {
+    fun toAccount(userId: Long) =
+        Account(name.trim(), currency.trim(), type, userId)
+            .apply {
+                id = this@AccountCommand.id
+                version = this@AccountCommand.version
+            }
+}
+
+fun Account.toCommand() =
+    AccountCommand(
+        this.id,
+        this.version,
+        this.name,
+        this.currency,
+        this.type,
+        this.userId
+    )
+
+@ReflectiveAccess
+@Introspected
 data class ItemBody(
     val period: YearMonth,
     val description: String,
     val value: BigDecimal,
-    val itemType: ItemType
+    val itemType: ItemType,
+    val accountId: Long? = null,
+    val categoryId: Long? = null
 ) {
-    fun toItem(userId: Long) =
-        Item(
-            description,
-            value,
-            itemType,
-            period,
-            userId,
-            ItemOrigin.MANUAL
-        )
+    fun toItem(
+        userId: Long,
+        accountId: Long
+    ) = Item(
+        description,
+        value,
+        itemType,
+        period.toPeriod(),
+        userId,
+        accountId,
+        ItemOrigin.MANUAL,
+        categoryId
+    )
 }
 
 @ReflectiveAccess
@@ -200,14 +242,24 @@ data class ItemCommand(
     @field:NotNull val year: Int,
     @field:NotNull val month: Int,
     @field:NotNull val userId: Long,
-    val origin: ItemOrigin = ItemOrigin.MANUAL
+    @field:NotNull val accountId: Long,
+    val origin: ItemOrigin = ItemOrigin.MANUAL,
+    val categoryId: Long? = null
 ) {
     fun toItem() =
-        Item(description, BigDecimal.valueOf(value), itemType, YearMonth.of(year, month), userId, origin)
-            .apply {
-                id = this@ItemCommand.id
-                version = this@ItemCommand.version
-            }
+        Item(
+            description,
+            BigDecimal.valueOf(value),
+            itemType,
+            YearMonth.of(year, month).toPeriod(),
+            userId,
+            accountId,
+            origin,
+            categoryId
+        ).apply {
+            id = this@ItemCommand.id
+            version = this@ItemCommand.version
+        }
 }
 
 fun Item.toCommand() =
@@ -217,10 +269,12 @@ fun Item.toCommand() =
         this.description,
         this.value.toDouble(),
         this.itemType,
-        this.period.year,
-        this.period.monthValue,
+        this.period.toPeriodDate().year,
+        this.period.toPeriodDate().monthValue,
         this.userId,
-        this.origin
+        this.accountId,
+        this.origin,
+        this.categoryId
     )
 
 @ReflectiveAccess
@@ -233,7 +287,7 @@ data class UserCommand(
     @field:Email var email: String,
     var enabled: Boolean = true,
     var admin: Boolean = false,
-    var locale: Locale = Locale.getDefault(),
+    var locale: Locale = defaultLocale(),
     var timezone: ZoneId = ZoneId.systemDefault()
 ) {
     fun toUser() =
@@ -263,3 +317,70 @@ fun User.toCommand() =
         this.locale,
         this.timezone
     )
+
+@ReflectiveAccess
+@Introspected
+data class CategoryGroupCommand(
+    val id: Long? = null,
+    val version: Int? = null,
+    @field:NotBlank var name: String,
+    @field:Pattern(regexp = "^#[0-9A-Fa-f]{6}$") var color: String = "#6B7280",
+    var position: Int = 0,
+    var isSystem: Boolean = false,
+    var userId: Long? = null
+) {
+    fun toCategoryGroup(userId: Long) =
+        CategoryGroup(name.trim(), color, position, isSystem, userId)
+            .apply {
+                id = this@CategoryGroupCommand.id
+                version = this@CategoryGroupCommand.version
+            }
+}
+
+fun CategoryGroup.toCommand() =
+    CategoryGroupCommand(
+        this.id,
+        this.version,
+        this.name,
+        this.color,
+        this.position,
+        this.isSystem,
+        this.userId
+    )
+
+@ReflectiveAccess
+@Introspected
+data class CategoryCommand(
+    val id: Long? = null,
+    val version: Int? = null,
+    @field:NotBlank var name: String,
+    @field:Pattern(regexp = "^#[0-9A-Fa-f]{6}$") var color: String = "#6B7280",
+    var isSystem: Boolean = false,
+    var userId: Long? = null,
+    var groupId: Long? = null
+) {
+    fun toCategory(userId: Long) =
+        Category(name.trim(), color, isSystem, userId, groupId)
+            .apply {
+                id = this@CategoryCommand.id
+                version = this@CategoryCommand.version
+            }
+}
+
+fun Category.toCommand() =
+    CategoryCommand(
+        this.id,
+        this.version,
+        this.name,
+        this.color,
+        this.isSystem,
+        this.userId,
+        this.groupId
+    )
+
+@ReflectiveAccess
+@Introspected
+data class CategoryUsage(
+    val categoryId: Long,
+    val itemCount: Long
+)

@@ -13,13 +13,22 @@ import io.micronaut.data.model.query.builder.sql.Dialect
 import io.micronaut.data.r2dbc.annotation.R2dbcRepository
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
-import java.time.YearMonth
+import java.time.LocalDateTime
 
 @R2dbcRepository(dialect = Dialect.POSTGRES)
 interface ItemRepository : EntityRepository<Item, Long> {
-    fun findByUserIdAndPeriod(
+    @Query(
+        """
+        SELECT i.*
+        FROM items i
+        WHERE i.user_id = :userId AND i.account_id = :accountId
+            AND i.period >= :periodStart AND i.period < :periodStart + INTERVAL '1 month'
+        """
+    )
+    fun findByUserIdAndAccountIdAndPeriod(
         userId: Long,
-        period: YearMonth
+        accountId: Long,
+        periodStart: LocalDateTime
     ): Flow<Item>
 
     suspend fun findByIdAndUserId(
@@ -27,65 +36,106 @@ interface ItemRepository : EntityRepository<Item, Long> {
         userId: Long
     ): Item?
 
+    @Query(
+        """
+        SELECT i.*
+        FROM items i
+        WHERE i.id IN (:id) AND i.user_id = :userId
+            AND i.period >= :periodStart AND i.period < :periodStart + INTERVAL '1 month'
+        """
+    )
     fun findByIdInAndPeriodAndUserId(
         id: List<Long>,
-        period: YearMonth,
-        userId: Long
-    ): Flow<Item>
-
-    fun listByPeriodAndUserIdOrderByCreatedAtAndDescription(
-        period: YearMonth,
+        periodStart: LocalDateTime,
         userId: Long
     ): Flow<Item>
 
     @Query(
         """
+        SELECT i.*
+        FROM items i
+        WHERE i.period >= :periodStart AND i.period < :periodStart + INTERVAL '1 month' AND i.user_id = :userId
+            AND (cast(:accountId as bigint) IS NULL OR i.account_id = :accountId)
+        ORDER BY i.period, i.created_at, i.description
+        """
+    )
+    fun listByPeriodAndAccount(
+        periodStart: LocalDateTime,
+        userId: Long,
+        accountId: Long?
+    ): Flow<Item>
+
+    @Query(
+        """
         SELECT 
-            i.period, i.description, i.item_type, 
+            date_trunc('month', i.period) as period, i.description, i.item_type, 
             sum(case when i.item_type = 'EXPENSE' THEN -i.value ELSE i.value END) as value
         FROM items i
-        WHERE i.period = :period AND i.user_id = :userId
-        GROUP BY i.period, i.description, i.item_type
+        WHERE i.period >= :periodStart AND i.period < :periodStart + INTERVAL '1 month' AND i.user_id = :userId
+            AND (cast(:accountId as bigint) IS NULL OR i.account_id = :accountId)
+        GROUP BY 1, i.description, i.item_type
         ORDER BY i.item_type, i.description
         """
     )
     fun monthSummary(
-        period: YearMonth,
-        userId: Long
+        periodStart: LocalDateTime,
+        userId: Long,
+        accountId: Long?
     ): Flow<ItemSummary>
 
     @Query(
         """
         SELECT 
-            i.period, i.description, i.item_type, 
+            date_trunc('month', i.period) as period, i.description, i.item_type, 
             sum(case when i.item_type = 'EXPENSE' THEN -i.value ELSE i.value END) as value
         FROM items i
         WHERE extract(year from i.period) = :year AND i.user_id = :userId
-        GROUP BY i.period, i.description, i.item_type
-        ORDER BY i.period, i.item_type, i.description
+            AND (cast(:accountId as bigint) IS NULL OR i.account_id = :accountId)
+        GROUP BY 1, i.description, i.item_type
+        ORDER BY 1, i.item_type, i.description
         """
     )
     fun yearSummary(
         year: Int,
-        userId: Long
+        userId: Long,
+        accountId: Long?
     ): Flow<ItemSummary>
 
     @Query(
         """
         SELECT 
-            i.period, i.description, i.item_type, 
+            date_trunc('month', i.period) as period, i.description, i.item_type, 
             sum(case when i.item_type = 'EXPENSE' THEN -i.value ELSE i.value END) as value
         FROM items i
         WHERE extract(year from i.period) = :year AND i.item_type = :itemType AND i.user_id = :userId
-        GROUP BY i.period, i.description, i.item_type
-        ORDER BY i.period, i.item_type, i.description
+            AND (cast(:accountId as bigint) IS NULL OR i.account_id = :accountId)
+        GROUP BY 1, i.description, i.item_type
+        ORDER BY 1, i.item_type, i.description
         """
     )
     fun yearSummary(
         year: Int,
         itemType: String,
-        userId: Long
+        userId: Long,
+        accountId: Long?
     ): Flow<ItemSummary>
+
+    @Query(
+        """
+        SELECT i.*
+        FROM items i
+        WHERE extract(year from i.period) = :year AND i.user_id = :userId
+            AND (cast(:accountId as bigint) IS NULL OR i.account_id = :accountId)
+            AND (cast(:itemType as varchar) IS NULL OR i.item_type = :itemType)
+        ORDER BY i.period, i.description
+        """
+    )
+    fun listByYear(
+        year: Int,
+        userId: Long,
+        accountId: Long?,
+        itemType: String?
+    ): Flow<Item>
 
     @Query(
         """
@@ -93,14 +143,18 @@ interface ItemRepository : EntityRepository<Item, Long> {
             cast(extract(year from i.period) as int) as year,
             sum(case when i.item_type = 'EXPENSE' THEN i.value ELSE 0 END) as expense,
             sum(case when i.item_type = 'INCOME' THEN i.value ELSE 0 END) as income,
-            count(distinct i.period)::int as months
+            count(distinct date_trunc('month', i.period))::int as months
         FROM items i
         WHERE i.user_id = :userId
+            AND (cast(:accountId as bigint) IS NULL OR i.account_id = :accountId)
         GROUP BY 1
         ORDER BY 1
         """
     )
-    fun overallSummary(userId: Long): Flow<YearlySummary>
+    fun overallSummary(
+        userId: Long,
+        accountId: Long?
+    ): Flow<YearlySummary>
 
     @Query(
         """
@@ -111,11 +165,15 @@ interface ItemRepository : EntityRepository<Item, Long> {
                 - sum(case when i.item_type = 'EXPENSE' THEN i.value ELSE 0 END) as balance
         FROM items i
         WHERE i.user_id = :userId
+            AND (cast(:accountId as bigint) IS NULL OR i.account_id = :accountId)
         GROUP BY 1, 2
         ORDER BY 1, 2
         """
     )
-    fun balanceHeatmap(userId: Long): Flow<MonthlyBalance>
+    fun balanceHeatmap(
+        userId: Long,
+        accountId: Long?
+    ): Flow<MonthlyBalance>
 
     @Query(
         """
@@ -123,12 +181,14 @@ interface ItemRepository : EntityRepository<Item, Long> {
             sum(case when i.item_type = 'EXPENSE' THEN i.value ELSE 0 END) as expense,
             sum(case when i.item_type = 'INCOME' THEN i.value ELSE 0 END) as income
         FROM items i
-        WHERE i.period = :period AND i.user_id = :userId
+        WHERE i.period >= :periodStart AND i.period < :periodStart + INTERVAL '1 month' AND i.user_id = :userId
+            AND (cast(:accountId as bigint) IS NULL OR i.account_id = :accountId)
         """
     )
     suspend fun periodSummary(
-        period: YearMonth,
-        userId: Long
+        periodStart: LocalDateTime,
+        userId: Long,
+        accountId: Long?
     ): BalanceSummary
 
     suspend fun findDistinctDescriptionByUserIdAndDescriptionIlike(
@@ -136,19 +196,32 @@ interface ItemRepository : EntityRepository<Item, Long> {
         description: String
     ): List<String>
 
-    suspend fun existsByUserIdAndPeriodAndDescriptionAndValueAndItemType(
+    @Query(
+        """
+        SELECT count(*)
+        FROM items i
+        WHERE i.user_id = :userId AND i.account_id = :accountId
+            AND i.period >= :dayStart AND i.period < :dayStart + INTERVAL '1 day'
+            AND i.description = :description AND i.value = :value AND i.item_type = :itemType
+        """
+    )
+    suspend fun countByDayWindow(
         userId: Long,
-        period: YearMonth,
+        accountId: Long,
+        dayStart: LocalDateTime,
         description: String,
         value: BigDecimal,
         itemType: ItemType
-    ): Boolean
+    ): Long
+
+    suspend fun deleteByAccountId(accountId: Long): Long
 
     suspend fun update(
         @Id id: Long,
         @Version version: Int,
         description: String,
         value: BigDecimal,
-        itemType: ItemType
+        itemType: ItemType,
+        categoryId: Long?
     ): Long
 }

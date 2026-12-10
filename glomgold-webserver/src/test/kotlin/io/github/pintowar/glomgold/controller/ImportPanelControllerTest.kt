@@ -2,8 +2,12 @@ package io.github.pintowar.glomgold.controller
 
 import io.github.pintowar.glomgold.dto.ImportPreviewResponse
 import io.github.pintowar.glomgold.dto.ImportResult
+import io.github.pintowar.glomgold.model.Account
+import io.github.pintowar.glomgold.model.AccountType
 import io.github.pintowar.glomgold.model.ItemOrigin
 import io.github.pintowar.glomgold.model.ItemType
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -22,19 +26,31 @@ import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.http.client.multipart.MultipartBody
 import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import kotlinx.coroutines.flow.toList
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 @MicronautTest(transactional = false)
 class ImportPanelControllerTest(
     private val userRepo: UserRepository,
+    private val accountRepo: AccountRepository,
     private val itemRepo: ItemRepository,
     private val authClient: AuthClient,
     @Client("/") private val httpClient: HttpClient
 ) : DescribeSpec({
 
+        var adminAccountId = 0L
+        var donaldAccountId = 0L
+
         beforeSpec {
+            itemRepo.deleteAll()
+            accountRepo.deleteAll()
             userRepo.deleteAll()
-            fakeUsers().values.forEach { userRepo.save(it) }
+            val users = fakeUsers()
+            val admin = userRepo.save(users.getValue("admin"))
+            adminAccountId = accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, admin.id!!)).id!!
+            val donald = userRepo.save(users.getValue("donald"))
+            donaldAccountId = accountRepo.save(Account("Wallet", "BRL", AccountType.CHECKING, donald.id!!)).id!!
         }
 
         beforeContainer { itemRepo.deleteAll() }
@@ -45,7 +61,8 @@ class ImportPanelControllerTest(
             fun previewRequest(
                 filename: String,
                 content: ByteArray,
-                parts: Map<String, String> = emptyMap()
+                parts: Map<String, String> = emptyMap(),
+                authToken: String = token
             ): HttpRequest<*> {
                 val builder =
                     MultipartBody
@@ -54,14 +71,16 @@ class ImportPanelControllerTest(
                 parts.forEach { (k, v) -> builder.addPart(k, v) }
                 return HttpRequest
                     .POST("/api/panel/import-preview", builder.build())
-                    .header(HttpHeaders.COOKIE, token)
+                    .header(HttpHeaders.COOKIE, authToken)
                     .contentType(MediaType.MULTIPART_FORM_DATA_TYPE)
             }
 
             fun importRequest(
                 filename: String,
                 content: ByteArray,
-                parts: Map<String, String> = emptyMap()
+                parts: Map<String, String> = emptyMap(),
+                accountId: Long = adminAccountId,
+                authToken: String = token
             ): HttpRequest<*> =
                 HttpRequest
                     .POST(
@@ -69,9 +88,10 @@ class ImportPanelControllerTest(
                         MultipartBody
                             .builder()
                             .addPart("file", filename, MediaType.TEXT_PLAIN_TYPE, content)
+                            .addPart("accountId", "$accountId")
                             .apply { parts.forEach { (k, v) -> addPart(k, v) } }
                             .build()
-                    ).header(HttpHeaders.COOKIE, token)
+                    ).header(HttpHeaders.COOKIE, authToken)
                     .contentType(MediaType.MULTIPART_FORM_DATA_TYPE)
 
             it("previews and imports a csv file, skipping duplicates on re-import") {
@@ -108,9 +128,20 @@ class ImportPanelControllerTest(
                 first.skipped shouldBe 0
                 first.periods shouldBe listOf(YearMonth.of(2026, 9))
 
-                val saved = itemRepo.findByUserIdAndPeriod(adminId, YearMonth.of(2026, 9)).toList()
+                val saved =
+                    itemRepo
+                        .findByUserIdAndAccountIdAndPeriod(
+                            adminId,
+                            adminAccountId,
+                            YearMonth.of(2026, 9).toPeriod()
+                        ).toList()
                 saved.size shouldBe 2
                 saved.all { it.origin == ItemOrigin.CSV } shouldBe true
+                saved.associate { it.description to it.period } shouldBe
+                    mapOf(
+                        "Groceries" to LocalDate.of(2026, 9, 5).toPeriod(),
+                        "Salary" to LocalDate.of(2026, 9, 1).toPeriod()
+                    )
 
                 val second =
                     httpClient
@@ -159,9 +190,89 @@ class ImportPanelControllerTest(
 
                 val items =
                     itemRepo
-                        .listByPeriodAndUserIdOrderByCreatedAtAndDescription(YearMonth.of(2026, 9), adminId)
+                        .listByPeriodAndAccount(YearMonth.of(2026, 9).toPeriod(), adminId, adminAccountId)
                         .toList()
                 items.any { it.origin == ItemOrigin.OFX && it.description == "Bakery" } shouldBe true
+                items.first { it.description == "Bakery" }.period shouldBe LocalDate.of(2026, 9, 10).toPeriod()
+            }
+
+            it("keeps the wall clock when the file offset matches the user timezone") {
+                val donaldId = userRepo.findByUsername("donald")!!.id!!
+                val donaldToken = authCookie(authClient, "donald")
+                val ofx =
+                    """
+                    OFXHEADER:100
+                    DATA:OFXSGML
+                    <OFX>
+                    <BANKMSGSRSV1><STMTTRNRS><STMTRS>
+                    <BANKTRANLIST>
+                    <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260910120000[-3:BRT]<TRNAMT>-10<MEMO>Feira</STMTTRN>
+                    </BANKTRANLIST>
+                    </STMTRS></STMTTRNRS></BANKMSGSRSV1>
+                    </OFX>
+                    """.trimIndent()
+
+                val preview =
+                    httpClient
+                        .toBlocking()
+                        .exchange(
+                            previewRequest("stmt.ofx", ofx.toByteArray(), authToken = donaldToken),
+                            ImportPreviewResponse::class.java
+                        ).body
+                        .get()
+                preview.rows.first().date shouldBe LocalDateTime.of(2026, 9, 10, 12, 0)
+
+                val result =
+                    httpClient
+                        .toBlocking()
+                        .exchange(
+                            importRequest(
+                                "stmt.ofx",
+                                ofx.toByteArray(),
+                                accountId = donaldAccountId,
+                                authToken = donaldToken
+                            ),
+                            ImportResult::class.java
+                        ).body
+                        .get()
+                result.imported shouldBe 1
+
+                val saved =
+                    itemRepo
+                        .findByUserIdAndAccountIdAndPeriod(donaldId, donaldAccountId, YearMonth.of(2026, 9).toPeriod())
+                        .toList()
+                saved.first { it.description == "Feira" }.period shouldBe LocalDateTime.of(2026, 9, 10, 12, 0)
+            }
+
+            it("converts the file datetime when the offset differs from the user timezone") {
+                val adminId = userRepo.findByUsername("admin")!!.id!!
+                val ofx =
+                    """
+                    OFXHEADER:100
+                    DATA:OFXSGML
+                    <OFX>
+                    <BANKMSGSRSV1><STMTTRNRS><STMTRS>
+                    <BANKTRANLIST>
+                    <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260910120000[-3:BRT]<TRNAMT>-10<MEMO>Mercado</STMTTRN>
+                    </BANKTRANLIST>
+                    </STMTRS></STMTTRNRS></BANKMSGSRSV1>
+                    </OFX>
+                    """.trimIndent()
+
+                val result =
+                    httpClient
+                        .toBlocking()
+                        .exchange(importRequest("stmt.ofx", ofx.toByteArray()), ImportResult::class.java)
+                        .body
+                        .get()
+                result.imported shouldBe 1
+
+                val saved =
+                    itemRepo
+                        .findByUserIdAndAccountIdAndPeriod(adminId, adminAccountId, YearMonth.of(2026, 9).toPeriod())
+                        .toList()
+                // admin lives in UTC, so 12:00 BRT (-03) becomes 15:00
+                saved.first { it.description == "Mercado" }.period shouldBe LocalDateTime.of(2026, 9, 10, 15, 0)
             }
 
             it("parses a Banco-do-Brasil style ofx: latin-1, saldo rows dropped, type by sign") {
@@ -208,7 +319,7 @@ class ImportPanelControllerTest(
 
                 val items =
                     itemRepo
-                        .listByPeriodAndUserIdOrderByCreatedAtAndDescription(YearMonth.of(2026, 9), adminId)
+                        .listByPeriodAndAccount(YearMonth.of(2026, 9).toPeriod(), adminId, adminAccountId)
                         .toList()
                         .filter { it.origin == ItemOrigin.OFX }
                         .map { it.description to it.itemType }

@@ -75,14 +75,24 @@ application {
     applicationDefaultJvmArgs = defaultJvmArgs
 }
 
+jacoco {
+    toolVersion = libs.versions.jacoco.get()
+}
+
+val useNative = project.hasProperty("native")
+
 tasks.test {
     jvmArgs = defaultJvmArgs.filterNot { it.contains("micronaut.environments") }
     useJUnitPlatform()
-    finalizedBy(tasks.jacocoTestReport)
+    if (!useNative) {
+        finalizedBy(tasks.jacocoTestReport)
+    }
 }
 
 tasks.jacocoTestReport {
-    dependsOn(tasks.test) // tests are required to run before generating the report
+    // tests are required to run before generating the report;
+    // in native mode, mirror the native test binary instead of the JVM test task
+    setDependsOn(if (useNative) listOf(tasks.named("nativeTest")) else listOf(tasks.test))
     reports {
         xml.required.set(true)
         html.required.set(true)
@@ -149,7 +159,7 @@ tasks {
     }
 
     register("coverageReport") {
-        dependsOn("test", "jacocoTestReport")
+        dependsOn(if (useNative) "nativeTest" else "test", "jacocoTestReport")
         doLast {
             logger.quiet("Finishing Coverage Report!!")
         }
@@ -191,6 +201,7 @@ micronaut {
     aot {
         // Please review carefully the optimizations enabled below
         // Check https://micronaut-projects.github.io/micronaut-aot/latest/guide/ for more details
+        version.set(libs.versions.micro.aot.get())
         optimizeServiceLoading.set(false)
         convertYamlToJava.set(false)
         precomputeOperations.set(true)
@@ -203,6 +214,7 @@ micronaut {
 }
 
 ktlint {
+    version.set(libs.versions.ktlint.get())
     verbose.set(true)
     outputToConsole.set(true)
     coloredOutput.set(true)

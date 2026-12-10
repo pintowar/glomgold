@@ -6,12 +6,15 @@ import io.github.pintowar.glomgold.dto.ImportPreviewRow
 import io.github.pintowar.glomgold.dto.ImportResult
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemOrigin
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.model.toPeriodMonth
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.service.parser.CsvImportParser
 import io.github.pintowar.glomgold.service.parser.OfxImportParser
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.toList
 import java.time.YearMonth
+import java.time.ZoneId
 
 @Singleton
 class ImportService(
@@ -40,15 +43,20 @@ class ImportService(
         separator: Char = ',',
         dateFormat: String = "yyyy-MM-dd",
         hasHeader: Boolean = true,
-        mapping: CsvColumnMapping = CsvColumnMapping()
-    ): ImportPreviewResponse = csvParser.preview(bytes, separator, dateFormat, hasHeader, mapping)
+        mapping: CsvColumnMapping = CsvColumnMapping(),
+        userZone: ZoneId
+    ): ImportPreviewResponse = csvParser.preview(bytes, separator, dateFormat, hasHeader, mapping, userZone)
 
-    fun previewOfx(bytes: ByteArray): ImportPreviewResponse = ofxParser.preview(bytes)
+    fun previewOfx(
+        bytes: ByteArray,
+        userZone: ZoneId
+    ): ImportPreviewResponse = ofxParser.preview(bytes, userZone)
 
     fun defaultMapping(headers: List<String>): CsvColumnMapping = csvParser.defaultMapping(headers)
 
     suspend fun importParsed(
         userId: Long,
+        accountId: Long,
         rows: List<ImportPreviewRow>,
         origin: ItemOrigin
     ): ImportResult {
@@ -57,20 +65,29 @@ class ImportService(
 
         val items =
             valid.map {
-                Item(it.description!!.trim(), it.value!!, it.itemType!!, it.period ?: YearMonth.now(), userId, origin)
+                Item(
+                    it.description!!.trim(),
+                    it.value!!,
+                    it.itemType!!,
+                    it.date ?: (it.period ?: YearMonth.now()).toPeriod(),
+                    userId,
+                    accountId,
+                    origin
+                )
             }
         var skipped = rows.size - valid.size
         val toSave = mutableListOf<Item>()
         val errors = mutableListOf<String>()
         for (item in items) {
             val dupe =
-                itemRepository.existsByUserIdAndPeriodAndDescriptionAndValueAndItemType(
+                itemRepository.countByDayWindow(
                     userId,
-                    item.period,
+                    accountId,
+                    item.period.toLocalDate().atStartOfDay(),
                     item.description,
                     item.value,
                     item.itemType
-                )
+                ) > 0
             if (dupe) {
                 skipped++
             } else {
@@ -78,7 +95,7 @@ class ImportService(
             }
         }
         if (toSave.isNotEmpty()) itemRepository.saveAll(toSave).toList()
-        val periods = toSave.map { it.period }.distinct().sorted()
+        val periods = toSave.map { it.period.toPeriodMonth() }.distinct().sorted()
         return ImportResult(toSave.size, skipped, errors, periods)
     }
 }

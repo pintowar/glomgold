@@ -4,6 +4,7 @@ import io.micronaut.context.annotation.Factory
 import io.micronaut.core.convert.TypeConverter
 import jakarta.inject.Singleton
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -11,25 +12,28 @@ import java.util.*
 
 @Factory
 class TypeConverters {
-    private val zone = ZoneId.systemDefault()
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM")
 
     @Singleton
-    fun periodDateTypeConverter(): TypeConverter<YearMonth, Instant> =
-        TypeConverter<YearMonth, Instant> { obj, _, _ ->
-            val startOfMonth =
-                obj
-                    .atDay(1)
-                    .atStartOfDay()
-                    .atZone(zone)
-                    .toInstant()
-            Optional.of(startOfMonth)
+    fun periodDateTypeConverter(): TypeConverter<YearMonth, LocalDateTime> =
+        TypeConverter<YearMonth, LocalDateTime> { obj, _, _ ->
+            Optional.of(obj.atDay(1).atStartOfDay())
         }
 
     @Singleton
-    fun datePeriodTypeConverter(): TypeConverter<Instant, YearMonth> =
+    fun datePeriodTypeConverter(): TypeConverter<LocalDateTime, YearMonth> =
+        TypeConverter<LocalDateTime, YearMonth> { obj, _, _ ->
+            Optional.of(YearMonth.from(obj))
+        }
+
+    /**
+     * DTO summary queries expose a month-start timestamp. Micronaut maps it to an [Instant] using the
+     * JVM zone, so the reverse conversion has to use the same zone to land on the same calendar month.
+     */
+    @Singleton
+    fun instantPeriodTypeConverter(): TypeConverter<Instant, YearMonth> =
         TypeConverter<Instant, YearMonth> { obj, _, _ ->
-            Optional.of(YearMonth.from(obj.atZone(zone)))
+            Optional.of(YearMonth.from(obj.atZone(ZoneId.systemDefault())))
         }
 
     @Singleton

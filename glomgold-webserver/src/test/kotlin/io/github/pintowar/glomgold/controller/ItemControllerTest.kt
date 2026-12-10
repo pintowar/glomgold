@@ -4,6 +4,11 @@ import dev.mokkery.mock
 import io.github.pintowar.glomgold.dto.ItemCommand
 import io.github.pintowar.glomgold.dto.RefinePaginateQuery
 import io.github.pintowar.glomgold.dto.toCommand
+import io.github.pintowar.glomgold.model.Account
+import io.github.pintowar.glomgold.model.AccountType
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.repo.AccountRepository
+import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
 import io.kotest.core.spec.style.DescribeSpec
@@ -30,27 +35,33 @@ import io.micronaut.test.extensions.kotest5.annotation.MicronautTest
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 @MicronautTest(transactional = false)
 class ItemControllerTest(
     private val userRepo: UserRepository,
+    private val accountRepo: AccountRepository,
     private val itemRepo: ItemRepository,
     private val itemClient: ItemClient,
     private val authClient: AuthClient
 ) : DescribeSpec({
 
         val testUsername = "admin"
+        var accountId = 0L
 
         beforeSpec {
+            itemRepo.deleteAll()
+            accountRepo.deleteAll()
             userRepo.deleteAll()
-            userRepo.save(fakeUsers().getValue(testUsername))
+            val admin = userRepo.save(fakeUsers().getValue(testUsername))
+            accountId = accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, admin.id!!)).id!!
         }
 
         describe("paginate 25 items") {
             val userId = userRepo.findByUsername("admin")?.id!!
             val totalItems = 25
-            itemRepo.saveAll(fakeItems(userId, totalItems)).collect()
+            itemRepo.saveAll(fakeItems(userId, accountId, totalItems)).collect()
             val allItems = itemRepo.findAll().toList().sortedBy { it.id }
 
             val token = authCookie(authClient, testUsername)
@@ -78,7 +89,7 @@ class ItemControllerTest(
             val userId = userRepo.findByUsername("admin")?.id!!
             val token = authCookie(authClient, testUsername)
 
-            fakeItems(userId, 5).forEach { item ->
+            fakeItems(userId, accountId, 5).forEach { item ->
                 val resp =
                     itemClient
                         .create(token, item.toCommand())
@@ -96,7 +107,7 @@ class ItemControllerTest(
         describe("read item") {
             val userId = userRepo.findByUsername("admin")?.id!!
             val totalItems = 5
-            itemRepo.saveAll(fakeItems(userId, totalItems)).collect()
+            itemRepo.saveAll(fakeItems(userId, accountId, totalItems)).collect()
             val allItems = itemRepo.findAll().toList()
             val token = authCookie(authClient, testUsername)
 
@@ -118,12 +129,12 @@ class ItemControllerTest(
         describe("update item") {
             val userId = userRepo.findByUsername("admin")?.id!!
             val totalItems = 5
-            itemRepo.saveAll(fakeItems(userId, totalItems)).collect()
+            itemRepo.saveAll(fakeItems(userId, accountId, totalItems)).collect()
             val allItems = itemRepo.findAll().toList()
             val token = authCookie(authClient, testUsername)
 
             allItems.forEach { item ->
-                val now = YearMonth.now()
+                val now = YearMonth.now().toPeriod()
                 val updatedItem =
                     item.apply {
                         description = "new desc"
@@ -145,10 +156,39 @@ class ItemControllerTest(
             }
         }
 
+        describe("admin period editing") {
+            val controller =
+                ItemController(
+                    mock<ItemRepository>(),
+                    mock<AccountRepository>(),
+                    mock<CategoryRepository>()
+                )
+            val item =
+                fakeItems(userId = 1L, accountId = 1L, numItems = 1)
+                    .first()
+                    .copy(period = LocalDateTime.of(2026, 9, 15, 14, 30))
+
+            it("keeps an imported mid-month period when the year and month are unchanged") {
+                val dto = item.toCommand().copy(year = 2026, month = 9)
+
+                val updated = controller.updateEntityFromDto(item, dto)
+
+                updated.period shouldBe LocalDateTime.of(2026, 9, 15, 14, 30)
+            }
+
+            it("resets the period when the admin moves the item to another month") {
+                val dto = item.toCommand().copy(year = 2026, month = 10)
+
+                val updated = controller.updateEntityFromDto(item, dto)
+
+                updated.period shouldBe LocalDateTime.of(2026, 10, 1, 0, 0)
+            }
+        }
+
         describe("delete item") {
             val userId = userRepo.findByUsername("admin")?.id!!
             val totalItems = 5
-            itemRepo.saveAll(fakeItems(userId, totalItems)).collect()
+            itemRepo.saveAll(fakeItems(userId, accountId, totalItems)).collect()
             val allItems = itemRepo.findAll().toList()
             val token = authCookie(authClient, testUsername)
 
