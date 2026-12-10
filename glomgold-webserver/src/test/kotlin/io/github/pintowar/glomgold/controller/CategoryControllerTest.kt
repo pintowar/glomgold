@@ -10,6 +10,7 @@ import io.github.pintowar.glomgold.model.AccountType
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryGroupRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
@@ -166,7 +167,7 @@ class CategoryControllerTest(
                         "Rent",
                         BigDecimal.TEN,
                         ItemType.EXPENSE,
-                        YearMonth.now(),
+                        YearMonth.now().toPeriod(),
                         donaldId,
                         accountId,
                         categoryId = category.id
@@ -187,7 +188,7 @@ class CategoryControllerTest(
                             "Market",
                             BigDecimal.TEN,
                             ItemType.EXPENSE,
-                            YearMonth.now(),
+                            YearMonth.now().toPeriod(),
                             adminId,
                             accountId,
                             categoryId = from.id
@@ -219,7 +220,7 @@ class CategoryControllerTest(
                         "Market",
                         BigDecimal.TEN,
                         ItemType.EXPENSE,
-                        YearMonth.now(),
+                        YearMonth.now().toPeriod(),
                         adminId,
                         accountId,
                         categoryId = from.id

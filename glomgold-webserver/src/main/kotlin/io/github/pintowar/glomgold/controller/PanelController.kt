@@ -10,6 +10,8 @@ import io.github.pintowar.glomgold.dto.PanelOverallReport
 import io.github.pintowar.glomgold.dto.ProfileInfo
 import io.github.pintowar.glomgold.dto.UpdateProfile
 import io.github.pintowar.glomgold.model.ItemOrigin
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.model.toPeriodMonth
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.toSet
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
 
 @Controller("/api/panel")
@@ -177,7 +180,7 @@ class PanelController(
     ): HttpResponse<Unit> {
         val items =
             itemRepository
-                .findByIdInAndPeriodAndUserId(ids ?: emptyList(), period, securityService.currentUserId())
+                .findByIdInAndPeriodAndUserId(ids ?: emptyList(), period.toPeriod(), securityService.currentUserId())
                 .toList()
         return if (items.isEmpty()) {
             HttpResponse.notFound()
@@ -205,18 +208,20 @@ class PanelController(
             }
         val itemsToCopy =
             resolved
-                .groupBy { it.period }
+                .groupBy { it.period.toPeriodMonth() }
                 .flatMap { (period, periodItems) ->
                     val nextPeriod = period.plusMonths(1)
                     val nextItemsDesc =
                         periodItems
                             .flatMap { item ->
                                 itemRepository
-                                    .findByUserIdAndAccountIdAndPeriod(userId, item.accountId, nextPeriod)
+                                    .findByUserIdAndAccountIdAndPeriod(userId, item.accountId, nextPeriod.toPeriod())
                                     .map { it.description }
                                     .toList()
                             }.toSet()
-                    periodItems.filter { it.description !in nextItemsDesc }.map { it.copy(period = nextPeriod) }
+                    periodItems
+                        .filter { it.description !in nextItemsDesc }
+                        .map { it.copy(period = nextPeriod.toPeriod()) }
                 }
         if (itemsToCopy.isNotEmpty()) itemRepository.saveAll(itemsToCopy).toList()
         return HttpResponse.ok()
@@ -233,25 +238,17 @@ class PanelController(
         @Part("mapValue") mapValue: String?,
         @Part("mapType") mapType: String?,
         @Part("mapDate") mapDate: String?
-    ): ImportPreviewResponse {
-        val bytes = file.bytes
-        val origin = importService.detectOrigin(file.filename, bytes)
-        if (origin == ItemOrigin.OFX) return importService.previewOfx(bytes)
-        val sep = (separator?.ifEmpty { "," } ?: ",").first()
-        val fmt = dateFormat?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd"
-        val withHeader = hasHeader?.toBooleanStrictOrNull() ?: true
-        val mapping =
-            CsvColumnMapping(
-                mapDescription?.ifBlank { null },
-                mapValue?.ifBlank { null },
-                mapType?.ifBlank { null },
-                mapDate?.ifBlank { null }
-            )
-        if (mapping != CsvColumnMapping()) return importService.previewCsv(bytes, sep, fmt, withHeader, mapping)
-        val first = importService.previewCsv(bytes, sep, fmt, withHeader, mapping)
-        val defaults = importService.defaultMapping(first.headers)
-        return importService.previewCsv(bytes, sep, fmt, withHeader, defaults)
-    }
+    ): ImportPreviewResponse =
+        buildPreview(
+            file,
+            separator,
+            dateFormat,
+            hasHeader,
+            mapDescription,
+            mapValue,
+            mapType,
+            mapDate
+        )
 
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Post("/import-items")
@@ -271,29 +268,53 @@ class PanelController(
         if (accountRepository.findByIdAndUserId(targetAccount, userId) == null) {
             return HttpResponse.badRequest()
         }
+        val preview =
+            buildPreview(
+                file,
+                separator,
+                dateFormat,
+                hasHeader,
+                mapDescription,
+                mapValue,
+                mapType,
+                mapDate
+            )
+        return HttpResponse.ok(importService.importParsed(userId, targetAccount, preview.rows, preview.origin))
+    }
+
+    private suspend fun buildPreview(
+        file: CompletedFileUpload,
+        separator: String?,
+        dateFormat: String?,
+        hasHeader: String?,
+        mapDescription: String?,
+        mapValue: String?,
+        mapType: String?,
+        mapDate: String?
+    ): ImportPreviewResponse {
         val bytes = file.bytes
         val origin = importService.detectOrigin(file.filename, bytes)
-        val preview =
-            if (origin == ItemOrigin.OFX) {
-                importService.previewOfx(bytes)
-            } else {
-                val sep = (separator?.ifEmpty { "," } ?: ",").first()
-                val fmt = dateFormat?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd"
-                val withHeader = hasHeader?.toBooleanStrictOrNull() ?: true
-                val mapping =
-                    CsvColumnMapping(
-                        mapDescription?.ifBlank { null },
-                        mapValue?.ifBlank { null },
-                        mapType?.ifBlank { null },
-                        mapDate?.ifBlank { null }
-                    )
-                if (mapping != CsvColumnMapping()) {
-                    importService.previewCsv(bytes, sep, fmt, withHeader, mapping)
-                } else {
-                    val first = importService.previewCsv(bytes, sep, fmt, withHeader, mapping)
-                    importService.previewCsv(bytes, sep, fmt, withHeader, importService.defaultMapping(first.headers))
-                }
-            }
-        return HttpResponse.ok(importService.importParsed(userId, targetAccount, preview.rows, origin))
+        val userZone = currentUserZone()
+        if (origin == ItemOrigin.OFX) return importService.previewOfx(bytes, userZone)
+
+        val sep = (separator?.ifEmpty { "," } ?: ",").first()
+        val fmt = dateFormat?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd"
+        val withHeader = hasHeader?.toBooleanStrictOrNull() ?: true
+        val mapping =
+            CsvColumnMapping(
+                mapDescription?.ifBlank { null },
+                mapValue?.ifBlank { null },
+                mapType?.ifBlank { null },
+                mapDate?.ifBlank { null }
+            )
+        if (mapping != CsvColumnMapping()) {
+            return importService.previewCsv(bytes, sep, fmt, withHeader, mapping, userZone)
+        }
+        val first = importService.previewCsv(bytes, sep, fmt, withHeader, mapping, userZone)
+        val defaults = importService.defaultMapping(first.headers)
+        return importService.previewCsv(bytes, sep, fmt, withHeader, defaults, userZone)
     }
+
+    private suspend fun currentUserZone(): ZoneId =
+        userRepository.findById(securityService.currentUserId())?.timezone ?: ZoneOffset.UTC
 }

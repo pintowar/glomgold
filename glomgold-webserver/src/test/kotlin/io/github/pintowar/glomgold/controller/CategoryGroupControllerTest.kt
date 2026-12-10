@@ -8,6 +8,7 @@ import io.github.pintowar.glomgold.model.Category
 import io.github.pintowar.glomgold.model.CategoryGroup
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryGroupRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
@@ -129,7 +130,7 @@ class CategoryGroupControllerTest(
                             description = "Rent",
                             value = BigDecimal.TEN,
                             itemType = ItemType.EXPENSE,
-                            period = YearMonth.now(),
+                            period = YearMonth.now().toPeriod(),
                             userId = adminId,
                             accountId = account.id!!,
                             categoryId = category.id

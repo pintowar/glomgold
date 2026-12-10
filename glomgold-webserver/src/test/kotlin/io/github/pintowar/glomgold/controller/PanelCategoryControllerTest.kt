@@ -10,6 +10,7 @@ import io.github.pintowar.glomgold.model.CategoryGroup
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryGroupRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
@@ -93,7 +94,7 @@ class PanelCategoryControllerTest(
                 "Test",
                 BigDecimal.TEN,
                 ItemType.EXPENSE,
-                YearMonth.now(),
+                YearMonth.now().toPeriod(),
                 users.getValue(username).id!!,
                 accounts.getValue(username).id!!,
                 categoryId = categoryId

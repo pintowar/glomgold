@@ -5,6 +5,7 @@ import io.github.pintowar.glomgold.model.AccountType
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryGroupRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
@@ -59,7 +60,7 @@ class UserRepositoryTest(
                 description = "Water",
                 value = BigDecimal(10),
                 itemType = ItemType.EXPENSE,
-                period = YearMonth.now(),
+                period = YearMonth.now().toPeriod(),
                 userId = userId,
                 accountId = accountId,
                 categoryId = categoryId
@@ -116,7 +117,6 @@ class UserRepositoryTest(
             it("persists an item") {
                 val user = newUser()
                 val account = newAccount(user.id!!)
-
                 val savedItem = newItem(user.id!!, account.id!!)
                 savedItem.id.shouldNotBeNull()
                 savedItem.description shouldBe "Water"

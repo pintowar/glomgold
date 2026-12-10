@@ -11,6 +11,8 @@ import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemOrigin
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
+import io.github.pintowar.glomgold.model.toPeriodDate
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.core.annotation.ReflectiveAccess
 import io.micronaut.data.annotation.TypeDef
@@ -147,7 +149,7 @@ data class ItemBody(
         description,
         value,
         itemType,
-        period,
+        period.toPeriod(),
         userId,
         accountId,
         ItemOrigin.MANUAL,
@@ -248,7 +250,7 @@ data class ItemCommand(
             description,
             BigDecimal.valueOf(value),
             itemType,
-            YearMonth.of(year, month),
+            YearMonth.of(year, month).toPeriod(),
             userId,
             accountId,
             origin,
@@ -266,8 +268,8 @@ fun Item.toCommand() =
         this.description,
         this.value.toDouble(),
         this.itemType,
-        this.period.year,
-        this.period.monthValue,
+        this.period.toPeriodDate().year,
+        this.period.toPeriodDate().monthValue,
         this.userId,
         this.accountId,
         this.origin,

@@ -7,6 +7,7 @@ import io.github.pintowar.glomgold.model.AccountType
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
@@ -133,11 +134,11 @@ class SeedInitializer(
         fun accountIdFor(description: String) = if (description in creditCardDescriptions) creditCardId else checkingId
         return (0..3).flatMap { extraMonth ->
             expenses.filter { random.nextDouble() >= 0.3 }.map { (desc, value) ->
-                val period = YearMonth.now().plusMonths(extraMonth.toLong())
+                val period = YearMonth.now().plusMonths(extraMonth.toLong()).toPeriod()
                 Item(desc, BigDecimal(value), ItemType.EXPENSE, period, user.id!!, accountIdFor(desc))
             } +
                 incomes.filter { random.nextDouble() >= 0.05 }.map { (desc, value) ->
-                    val period = YearMonth.now().plusMonths(extraMonth.toLong())
+                    val period = YearMonth.now().plusMonths(extraMonth.toLong()).toPeriod()
                     Item(desc, BigDecimal(value), ItemType.INCOME, period, user.id!!, accountIdFor(desc))
                 }
         }
