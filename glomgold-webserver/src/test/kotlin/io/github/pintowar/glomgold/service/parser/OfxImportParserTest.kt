@@ -5,8 +5,9 @@ import io.github.pintowar.glomgold.model.ItemType
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import java.math.BigDecimal
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.ZoneId
 
 class OfxImportParserTest :
     StringSpec({
@@ -37,7 +38,7 @@ class OfxImportParserTest :
             res.rows[0].description shouldBe "Bakery"
             res.rows[0].value shouldBe BigDecimal("42.50")
             res.rows[0].itemType shouldBe ItemType.EXPENSE
-            res.rows[0].date shouldBe LocalDate.of(2026, 9, 10)
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 9, 10, 0, 0)
             res.rows[0].period shouldBe YearMonth.of(2026, 9)
             // TRNTYPE ignored: positive DEBIT is income
             res.rows[1].itemType shouldBe ItemType.INCOME
@@ -106,7 +107,44 @@ class OfxImportParserTest :
 
             res.rows.size shouldBe 1
             res.rows[0].valid shouldBe true
-            res.rows[0].date shouldBe LocalDate.of(2026, 9, 30)
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 9, 30, 12, 0)
+        }
+
+        "keeps the wall date and time when the file offset matches the user zone" {
+            val bytes = ofx("<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260910120000[-3:BRT]<TRNAMT>-10<MEMO>Shop</STMTTRN>")
+
+            val res = parser.preview(bytes, userZone = ZoneId.of("America/Sao_Paulo"))
+
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 9, 10, 12, 0)
+            res.rows[0].period shouldBe YearMonth.of(2026, 9)
+        }
+
+        "converts the date and time to the user zone when the offsets differ" {
+            val bytes = ofx("<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260910120000[-3:BRT]<TRNAMT>-10<MEMO>Shop</STMTTRN>")
+
+            val res = parser.preview(bytes, userZone = ZoneId.of("Asia/Tokyo"))
+
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 9, 11, 0, 0)
+            res.rows[0].period shouldBe YearMonth.of(2026, 9)
+        }
+
+        "moves the month when the conversion crosses the month boundary" {
+            val bytes = ofx("<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260930233000[-3:BRT]<TRNAMT>-10<MEMO>Shop</STMTTRN>")
+
+            val res = parser.preview(bytes, userZone = ZoneId.of("Asia/Tokyo"))
+
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 10, 1, 11, 30)
+            res.rows[0].period shouldBe YearMonth.of(2026, 10)
+            res.periodGroups shouldBe mapOf("2026-10" to 1)
+        }
+
+        "ignores the offset when the file has no time" {
+            val bytes = ofx("<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260910[-3:BRT]<TRNAMT>-10<MEMO>Shop</STMTTRN>")
+
+            val res = parser.preview(bytes, userZone = ZoneId.of("Asia/Tokyo"))
+
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 9, 10, 0, 0)
+            res.rows[0].period shouldBe YearMonth.of(2026, 9)
         }
 
         "decodes latin-1 files with accented memos" {

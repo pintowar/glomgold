@@ -8,6 +8,7 @@ import io.github.pintowar.glomgold.model.ItemType
 import jakarta.inject.Singleton
 import java.math.BigDecimal
 import java.time.YearMonth
+import java.time.ZoneId
 
 @Singleton
 class CsvImportParser {
@@ -16,7 +17,8 @@ class CsvImportParser {
         separator: Char = ',',
         dateFormat: String = "yyyy-MM-dd",
         hasHeader: Boolean = true,
-        mapping: CsvColumnMapping = CsvColumnMapping()
+        mapping: CsvColumnMapping = CsvColumnMapping(),
+        userZone: ZoneId = ZoneId.of("UTC")
     ): ImportPreviewResponse {
         val text = bytes.toString(Charsets.UTF_8).replace("\r\n", "\n").replace("\r", "\n")
         val lines = text.split("\n").filter { it.isNotBlank() }
@@ -34,7 +36,7 @@ class CsvImportParser {
         val rows =
             dataLines.map { cols ->
                 val raw = headers.mapIndexed { idx, h -> h to (cols.getOrNull(idx) ?: "") }.toMap()
-                parseRow(raw, headers, mapping, dateFormat)
+                parseRow(raw, headers, mapping, dateFormat, userZone)
             }
         return ImportPreviewResponse(headers, hasHeader, rows, groupPeriods(rows), ItemOrigin.CSV)
     }
@@ -54,7 +56,8 @@ class CsvImportParser {
         raw: Map<String, String>,
         headers: List<String>,
         mapping: CsvColumnMapping,
-        dateFormat: String
+        dateFormat: String,
+        userZone: ZoneId
     ): ImportPreviewRow {
         val desc = resolveColumn(raw, headers, mapping.description) ?: ""
         val valueRaw = resolveColumn(raw, headers, mapping.value) ?: ""
@@ -64,8 +67,9 @@ class CsvImportParser {
         val value = parseAmount(valueRaw) ?: return ImportPreviewRow(raw, desc, error = "Invalid value: $valueRaw")
         if (value <= BigDecimal.ZERO) return ImportPreviewRow(raw, desc, error = "Value must be greater than zero")
         val itemType = parseType(typeRaw, valueRaw)
-        val date = parseDate(dateRaw, dateFormat)
-        if (date == null) return ImportPreviewRow(raw, desc, value, itemType, error = "Invalid date: $dateRaw")
+        val parsed = parseDateTime(dateRaw, dateFormat)
+        if (parsed == null) return ImportPreviewRow(raw, desc, value, itemType, error = "Invalid date: $dateRaw")
+        val date = resolveImportedDateTime(parsed, userZone)
         return ImportPreviewRow(raw, desc, value, itemType, date, YearMonth.from(date), true, null)
     }
 
@@ -121,11 +125,15 @@ class CsvImportParser {
                         inQuotes = !inQuotes
                     }
                 }
+
                 c == separator && !inQuotes -> {
                     out.add(cur.toString().trim())
                     cur.clear()
                 }
-                else -> cur.append(c)
+
+                else -> {
+                    cur.append(c)
+                }
             }
             i++
         }

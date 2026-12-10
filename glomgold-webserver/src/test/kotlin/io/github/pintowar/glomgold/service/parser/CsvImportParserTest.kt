@@ -7,7 +7,7 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import java.math.BigDecimal
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 class CsvImportParserTest :
@@ -34,7 +34,7 @@ class CsvImportParserTest :
             res.rows[0].description shouldBe "Groceries"
             res.rows[0].value shouldBe BigDecimal("150.50")
             res.rows[0].itemType shouldBe ItemType.EXPENSE
-            res.rows[0].date shouldBe LocalDate.of(2026, 9, 5)
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 9, 5, 0, 0)
             res.rows[0].period shouldBe YearMonth.of(2026, 9)
             res.rows[1].itemType shouldBe ItemType.INCOME
             res.periodGroups shouldContainExactly mapOf("2026-09" to 2)
@@ -82,7 +82,21 @@ class CsvImportParserTest :
             res.rows[0].description shouldBe "Mercado"
             res.rows[0].value shouldBe BigDecimal("123.45")
             res.rows[0].itemType shouldBe ItemType.EXPENSE
-            res.rows[0].date shouldBe LocalDate.of(2026, 9, 5)
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 9, 5, 0, 0)
+        }
+
+        "preserves the time when the date format includes it" {
+            val csv =
+                """
+                description,value,type,date
+                Lunch,10.00,EXPENSE,2026-09-05 13:45:00
+                """.trimIndent()
+
+            val res = parser.preview(csv.toByteArray(), dateFormat = "yyyy-MM-dd HH:mm:ss", mapping = mapping)
+
+            res.rows[0].valid shouldBe true
+            res.rows[0].date shouldBe LocalDateTime.of(2026, 9, 5, 13, 45)
+            res.rows[0].period shouldBe YearMonth.of(2026, 9)
         }
 
         "supports files without header via positional mapping" {

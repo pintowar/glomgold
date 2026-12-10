@@ -4,6 +4,7 @@ import io.github.pintowar.glomgold.dto.PanelAnnualReport
 import io.github.pintowar.glomgold.dto.PanelInfo
 import io.github.pintowar.glomgold.dto.PanelOverallReport
 import io.github.pintowar.glomgold.model.ItemType
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.model.toPeriodMonth
 import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
@@ -122,14 +123,14 @@ class PanelService(
         period: YearMonth,
         accountId: Long? = null
     ): PanelInfo {
-        val periodSummary = itemRepository.periodSummary(period, userId, accountId)
-        val lastPeriodSummary = itemRepository.periodSummary(period.minusMonths(1), userId, accountId)
+        val periodSummary = itemRepository.periodSummary(period.toPeriod(), userId, accountId)
+        val lastPeriodSummary = itemRepository.periodSummary(period.minusMonths(1).toPeriod(), userId, accountId)
         val diffPercent = periodSummary.percentDiff(lastPeriodSummary)
 
         return PanelInfo(
             period,
-            itemRepository.listByPeriodAndAccount(period, userId, accountId).toList(),
-            itemRepository.monthSummary(period, userId, accountId).toList(),
+            itemRepository.listByPeriodAndAccount(period.toPeriod(), userId, accountId).toList(),
+            itemRepository.monthSummary(period.toPeriod(), userId, accountId).toList(),
             periodSummary,
             diffPercent
         )

@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.toSet
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
 
 @Controller("/api/panel")
@@ -179,7 +180,7 @@ class PanelController(
     ): HttpResponse<Unit> {
         val items =
             itemRepository
-                .findByIdInAndPeriodAndUserId(ids ?: emptyList(), period, securityService.currentUserId())
+                .findByIdInAndPeriodAndUserId(ids ?: emptyList(), period.toPeriod(), securityService.currentUserId())
                 .toList()
         return if (items.isEmpty()) {
             HttpResponse.notFound()
@@ -214,7 +215,7 @@ class PanelController(
                         periodItems
                             .flatMap { item ->
                                 itemRepository
-                                    .findByUserIdAndAccountIdAndPeriod(userId, item.accountId, nextPeriod)
+                                    .findByUserIdAndAccountIdAndPeriod(userId, item.accountId, nextPeriod.toPeriod())
                                     .map { it.description }
                                     .toList()
                             }.toSet()
@@ -240,7 +241,8 @@ class PanelController(
     ): ImportPreviewResponse {
         val bytes = file.bytes
         val origin = importService.detectOrigin(file.filename, bytes)
-        if (origin == ItemOrigin.OFX) return importService.previewOfx(bytes)
+        val userZone = currentUserZone()
+        if (origin == ItemOrigin.OFX) return importService.previewOfx(bytes, userZone)
         val sep = (separator?.ifEmpty { "," } ?: ",").first()
         val fmt = dateFormat?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd"
         val withHeader = hasHeader?.toBooleanStrictOrNull() ?: true
@@ -251,10 +253,12 @@ class PanelController(
                 mapType?.ifBlank { null },
                 mapDate?.ifBlank { null }
             )
-        if (mapping != CsvColumnMapping()) return importService.previewCsv(bytes, sep, fmt, withHeader, mapping)
-        val first = importService.previewCsv(bytes, sep, fmt, withHeader, mapping)
+        if (mapping != CsvColumnMapping()) {
+            return importService.previewCsv(bytes, sep, fmt, withHeader, mapping, userZone)
+        }
+        val first = importService.previewCsv(bytes, sep, fmt, withHeader, mapping, userZone)
         val defaults = importService.defaultMapping(first.headers)
-        return importService.previewCsv(bytes, sep, fmt, withHeader, defaults)
+        return importService.previewCsv(bytes, sep, fmt, withHeader, defaults, userZone)
     }
 
     @Consumes(MediaType.MULTIPART_FORM_DATA)
@@ -277,9 +281,10 @@ class PanelController(
         }
         val bytes = file.bytes
         val origin = importService.detectOrigin(file.filename, bytes)
+        val userZone = currentUserZone()
         val preview =
             if (origin == ItemOrigin.OFX) {
-                importService.previewOfx(bytes)
+                importService.previewOfx(bytes, userZone)
             } else {
                 val sep = (separator?.ifEmpty { "," } ?: ",").first()
                 val fmt = dateFormat?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd"
@@ -292,12 +297,22 @@ class PanelController(
                         mapDate?.ifBlank { null }
                     )
                 if (mapping != CsvColumnMapping()) {
-                    importService.previewCsv(bytes, sep, fmt, withHeader, mapping)
+                    importService.previewCsv(bytes, sep, fmt, withHeader, mapping, userZone)
                 } else {
-                    val first = importService.previewCsv(bytes, sep, fmt, withHeader, mapping)
-                    importService.previewCsv(bytes, sep, fmt, withHeader, importService.defaultMapping(first.headers))
+                    val first = importService.previewCsv(bytes, sep, fmt, withHeader, mapping, userZone)
+                    importService.previewCsv(
+                        bytes,
+                        sep,
+                        fmt,
+                        withHeader,
+                        importService.defaultMapping(first.headers),
+                        userZone
+                    )
                 }
             }
         return HttpResponse.ok(importService.importParsed(userId, targetAccount, preview.rows, origin))
     }
+
+    private suspend fun currentUserZone(): ZoneId =
+        userRepository.findById(securityService.currentUserId())?.timezone ?: ZoneOffset.UTC
 }
