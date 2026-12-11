@@ -29,8 +29,15 @@ tasks {
         args.set(listOf("run", "build"))
     }
 
-    register<NpmTask>("test") {
+    register<NpmTask>("playwrightInstall") {
         dependsOn(npmInstall)
+        group = "test"
+        description = "Install Playwright chromium browser and system deps"
+        args.set(listOf("exec", "playwright", "install", "--with-deps", "chromium"))
+    }
+
+    register<NpmTask>("test") {
+        dependsOn("playwrightInstall")
         group = "test"
         description = "e2e test"
         args.set(listOf("run", "e2e"))
@@ -43,7 +50,7 @@ tasks {
     }
 
     register<NpmTask>("coverageReport") {
-        dependsOn(npmInstall)
+        dependsOn("playwrightInstall")
         group = "test"
         description = "e2e coverage report"
         args.set(listOf("run", "e2e:coverage"))
