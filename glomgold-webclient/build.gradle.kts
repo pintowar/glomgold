@@ -39,8 +39,15 @@ tasks {
     register<NpmTask>("test") {
         dependsOn("playwrightInstall")
         group = "test"
-        description = "e2e test"
-        args.set(listOf("run", "e2e"))
+        description = "e2e test (mock suite; real-backend suite runs in the dedicated e2e workflow)"
+        args.set(listOf("run", "e2e:mock"))
+    }
+
+    register<NpmTask>("e2e") {
+        dependsOn("playwrightInstall")
+        group = "test"
+        description = "e2e test against the real backend and PostgreSQL (E2E_MODE=real)"
+        args.set(listOf("run", "e2e:real"))
     }
 
     register<Delete>("clean") {

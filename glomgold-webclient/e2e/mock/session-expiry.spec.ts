@@ -1,6 +1,6 @@
 import { expect, test } from "playwright-test-coverage";
 
-import { panelAccounts, panelControl } from "./fixtures";
+import { panelAccounts, panelControl } from "../fixtures";
 import { json } from "./support/api";
 import { gotoHash, loginViaUi, signedIn, storedSession } from "./support/auth";
 

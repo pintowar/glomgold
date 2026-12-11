@@ -1,6 +1,6 @@
 import type { Page, Request, Route } from "@playwright/test";
 
-import { adminInfo, adminSession, commonSession } from "../fixtures";
+import { adminInfo, adminSession, commonSession } from "../../fixtures";
 
 export type UserKind = "admin" | "common";
 

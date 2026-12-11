@@ -38,8 +38,44 @@ const isPanelAccounts = (resource: string) => resource === "panel-accounts";
 const idsQuery = (ids: BaseRecord["id"][]) =>
   ids.map((id) => `id=${encodeURIComponent(String(id))}`).join("&");
 
+const custom = async ({
+  url,
+  method,
+  payload,
+  query,
+}: {
+  url: string;
+  method: "get" | "delete" | "head" | "options" | "post" | "put" | "patch";
+  payload?: unknown;
+  query?: Record<string, unknown>;
+}) => {
+  // The bundled simple-rest `custom` sends the body as text/plain, which the
+  // backend rejects (415). Send proper JSON instead.
+  const search = new URLSearchParams();
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null) search.set(key, String(value));
+    }
+  }
+  const queryString = search.toString();
+  const init: RequestInit = {
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+  };
+  if (["post", "put", "patch"].includes(method) && payload !== undefined) {
+    init.body = JSON.stringify(payload);
+  }
+  const response = await fetch(queryString ? `${url}?${queryString}` : url, init);
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : undefined;
+  if (!response.ok) throw new ApiError(response.status, response.statusText);
+  return { data };
+};
+
 export const panelDataProvider: DataProvider = {
   ...base,
+  custom,
   // The bundled simple-rest provider sends `ids[]=…`; the server filters on `id`.
   getMany: async <TData extends BaseRecord = BaseRecord>({ resource, ids }: GetManyParams) => {
     const data = await request<TData[]>(`${API_URL}/${resource}?${idsQuery(ids)}`);
