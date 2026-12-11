@@ -29,8 +29,15 @@ tasks {
         args.set(listOf("run", "build"))
     }
 
-    register<NpmTask>("test") {
+    register<NpmTask>("playwrightInstall") {
         dependsOn(npmInstall)
+        group = "test"
+        description = "Install Playwright chromium browser and system deps"
+        args.set(listOf("exec", "playwright", "install", "--with-deps", "chromium"))
+    }
+
+    register<NpmTask>("test") {
+        dependsOn("playwrightInstall")
         group = "test"
         description = "e2e test"
         args.set(listOf("run", "e2e"))
@@ -42,8 +49,11 @@ tasks {
         delete("${project.projectDir}/.nyc_output")
     }
 
-    register("coverageReport") {
-        dependsOn("test")
+    register<NpmTask>("coverageReport") {
+        dependsOn("playwrightInstall")
+        group = "test"
+        description = "e2e coverage report"
+        args.set(listOf("run", "e2e:coverage"))
         doLast {
             logger.quiet("Finishing Coverage Report!!")
         }
@@ -54,7 +64,7 @@ sonarqube {
     properties {
         val lcovReportPath = layout.projectDirectory.file("coverage/lcov.info").asFile.absolutePath
         property("sonar.sources", "src")
-        property("sonar.tests", "cypress")
+        property("sonar.tests", "e2e")
         property("sonar.javascript.lcov.reportPaths", lcovReportPath)
     }
 }

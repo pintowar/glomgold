@@ -1,7 +1,10 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import path from "path";
 import { defineConfig } from "vite";
 import istanbul from "vite-plugin-istanbul";
 
+// https://vite.dev/config/
 export default defineConfig({
   server: {
     host: "127.0.0.1",
@@ -16,14 +19,18 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    process.env.NODE_ENV === "production"
-      ? null
-      : istanbul({
-          include: "src/*",
-          exclude: ["node_modules", "cypress/"],
-          extension: [".js", ".ts", ".jsx", ".tsx"],
-          cypress: true,
-          requireEnv: false,
-        }),
-  ],
+    tailwindcss(),
+    process.env.VITE_COVERAGE &&
+      istanbul({
+        include: "src/**/*.{ts,tsx}",
+        exclude: ["node_modules", "e2e/**", "src/**/*.test.ts", "src/**/*.spec.ts"],
+        extension: [".ts", ".tsx"],
+        forceBuildInstrument: true,
+      }),
+  ].filter(Boolean),
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
 });
