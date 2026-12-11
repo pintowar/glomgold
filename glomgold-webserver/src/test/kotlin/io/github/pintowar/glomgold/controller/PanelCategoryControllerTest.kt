@@ -10,6 +10,7 @@ import io.github.pintowar.glomgold.model.CategoryGroup
 import io.github.pintowar.glomgold.model.Item
 import io.github.pintowar.glomgold.model.ItemType
 import io.github.pintowar.glomgold.model.User
+import io.github.pintowar.glomgold.model.toPeriod
 import io.github.pintowar.glomgold.repo.AccountRepository
 import io.github.pintowar.glomgold.repo.CategoryGroupRepository
 import io.github.pintowar.glomgold.repo.CategoryRepository
@@ -93,7 +94,7 @@ class PanelCategoryControllerTest(
                 "Test",
                 BigDecimal.TEN,
                 ItemType.EXPENSE,
-                YearMonth.now(),
+                YearMonth.now().toPeriod(),
                 users.getValue(username).id!!,
                 accounts.getValue(username).id!!,
                 categoryId = categoryId
@@ -296,15 +297,17 @@ class PanelCategoryControllerTest(
                 updated.position shouldBe 2
             }
 
-            it("deletes a group and ungroups its categories") {
+            it("deletes a group and its categories, keeping their items") {
                 val donaldToken = authCookie(authClient, "donald")
                 val group = groupOf("donald", "Home")
                 val category = categoryOf("donald", "Rent", group.id)
+                val item = itemOf("donald", category.id!!)
 
                 panelClient.deleteGroup(donaldToken, group.id!!).status shouldBe HttpStatus.OK
 
                 groupRepo.findById(group.id!!).shouldBeNull()
-                categoryRepo.findById(category.id!!)!!.groupId shouldBe null
+                categoryRepo.findById(category.id!!) shouldBe null
+                itemRepo.findById(item.id!!)!!.categoryId.shouldBeNull()
             }
 
             it("hides another user's groups") {

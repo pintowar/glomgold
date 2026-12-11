@@ -5,7 +5,7 @@ import io.github.pintowar.glomgold.model.ItemType
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.core.annotation.ReflectiveAccess
 import java.math.BigDecimal
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 @ReflectiveAccess
@@ -24,7 +24,7 @@ data class ImportPreviewRow(
     val description: String? = null,
     val value: BigDecimal? = null,
     val itemType: ItemType? = null,
-    val date: LocalDate? = null,
+    val date: LocalDateTime? = null,
     val period: YearMonth? = null,
     val valid: Boolean = false,
     val error: String? = null
