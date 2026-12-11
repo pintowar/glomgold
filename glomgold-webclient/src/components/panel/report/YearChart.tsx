@@ -23,7 +23,7 @@ export const YearChart = ({ years, locale, currency }: YearChartProps) => {
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="year" />
           <YAxis tickFormatter={(value: number) => currencyFormat(value)} width={90} />
-          <Tooltip {...CHART_TOOLTIP_PROPS} formatter={(value: number) => currencyFormat(value)} />
+          <Tooltip {...CHART_TOOLTIP_PROPS} formatter={(value) => currencyFormat(Number(value ?? 0))} />
           <Legend />
           <Bar dataKey="expense" name={translate("panel.charts.series.expense", "expense")} fill={EXPENSE_COLOR} />
           <Bar dataKey="income" name={translate("panel.charts.series.income", "income")} fill={INCOME_COLOR} />

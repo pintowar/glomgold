@@ -35,7 +35,7 @@ export const PeriodChart = ({ cols, data, trend, locale, currency }: PeriodChart
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="col" />
           <YAxis tickFormatter={(value: number) => currencyFormat(value)} width={90} />
-          <Tooltip {...CHART_TOOLTIP_PROPS} formatter={(value: number) => currencyFormat(value)} />
+          <Tooltip {...CHART_TOOLTIP_PROPS} formatter={(value) => currencyFormat(Number(value ?? 0))} />
           <Legend />
           <Line
             type="monotone"

@@ -47,7 +47,7 @@ export const MonthStatsCard = ({
             <BarChart data={data} layout="vertical" barSize={18}>
               <XAxis type="number" tickFormatter={(value: number) => currencyFormat(value)} />
               <YAxis type="category" dataKey="description" width={120} />
-              <Tooltip {...CHART_TOOLTIP_PROPS} formatter={(value: number) => currencyFormat(value)} />
+              <Tooltip {...CHART_TOOLTIP_PROPS} formatter={(value) => currencyFormat(Number(value ?? 0))} />
               <Bar dataKey="EXPENSE" name={translate("panel.charts.series.expense", "Expense")} stackId="a" fill={EXPENSE_COLOR} />
               <Bar dataKey="INCOME" name={translate("panel.charts.series.income", "Income")} stackId="a" fill={INCOME_COLOR} />
             </BarChart>
