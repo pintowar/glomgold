@@ -1,0 +1,29 @@
+name: Setup Glomgold build context
+description: >
+  Shared execution context for all CI jobs: repo checkout (full history),
+  GraalVM CE JDK and the Gradle setup with its dependency cache.
+
+inputs:
+  java-version:
+    description: JDK version to install
+    default: '25'
+  java-distro:
+    description: JDK distribution to install
+    default: 'graalvm-community'
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout repo
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Setup GraalVM CE
+      uses: graalvm/setup-graalvm@v1
+      with:
+        java-version: ${{ inputs.java-version }}
+        distribution: ${{ inputs.java-distro }}
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v6
