@@ -39,7 +39,7 @@ jobs:
           if-no-files-found: error
 
   frontend_tests:
-    name: Frontend tests (Playwright e2e)
+    name: Frontend unit tests (Vitest)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
@@ -66,7 +66,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-node-
 
-      - name: Run frontend tests
+      - name: Run frontend unit tests and coverage
         run: ./gradlew clean :glomgold-webclient:coverageReport
 
       - name: Upload frontend coverage
