@@ -29,18 +29,11 @@ tasks {
         args.set(listOf("run", "build"))
     }
 
-    register<NpmTask>("playwrightInstall") {
+    register<NpmTask>("test") {
         dependsOn(npmInstall)
         group = "test"
-        description = "Install Playwright chromium browser and system deps"
-        args.set(listOf("exec", "playwright", "install", "--with-deps", "chromium"))
-    }
-
-    register<NpmTask>("test") {
-        dependsOn("playwrightInstall")
-        group = "test"
-        description = "e2e test"
-        args.set(listOf("run", "e2e"))
+        description = "Unit and component tests (Vitest)"
+        args.set(listOf("run", "test"))
     }
 
     register<Delete>("clean") {
@@ -50,10 +43,10 @@ tasks {
     }
 
     register<NpmTask>("coverageReport") {
-        dependsOn("playwrightInstall")
+        dependsOn(npmInstall)
         group = "test"
-        description = "e2e coverage report"
-        args.set(listOf("run", "e2e:coverage"))
+        description = "Unit test coverage report (Vitest)"
+        args.set(listOf("run", "test:coverage"))
         doLast {
             logger.quiet("Finishing Coverage Report!!")
         }
@@ -64,7 +57,12 @@ sonarqube {
     properties {
         val lcovReportPath = layout.projectDirectory.file("coverage/lcov.info").asFile.absolutePath
         property("sonar.sources", "src")
-        property("sonar.tests", "e2e")
+        property("sonar.tests", "src")
+        property("sonar.test.inclusions", "src/**/*.test.ts,src/**/*.test.tsx")
+        property(
+            "sonar.exclusions",
+            "src/**/*.test.ts,src/**/*.test.tsx,src/test/**"
+        )
         property("sonar.javascript.lcov.reportPaths", lcovReportPath)
     }
 }
