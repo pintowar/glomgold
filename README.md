@@ -50,7 +50,7 @@ monthly control panel files are excluded from coverage until the #20 remodel.
 
 ### Real-backend end-to-end tests
 
-The Playwright suite in `glomgold-webclient/e2e/real/` drives the real SPA against
+The Playwright suite in `glomgold-webclient/e2e/` drives the real SPA against
 a real Micronaut backend and a disposable PostgreSQL database. No API routes are
 stubbed, so contract breaks fail the suite.
 

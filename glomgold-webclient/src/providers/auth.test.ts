@@ -124,6 +124,16 @@ describe("authProvider", () => {
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
   });
 
+  it("ignores 401 errors when the session was already cleared", async () => {
+    window.location.hash = "#/login?to=%2Fpanel";
+    const error = { statusCode: 401 };
+
+    const result = await authProvider.onError?.(error as never);
+
+    expect(result).toEqual({ error });
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+
   it("does not log out for other errors", async () => {
     localStorage.setItem(SESSION_KEY, JSON.stringify(userSession));
     const error = { statusCode: 500 };
