@@ -33,6 +33,21 @@ The project was broken into the following modules:
 * glomgold-webclient: Web client UI using React js + Typescript + Refine + Antd;
 * glomgold-webserver: Webserver using Micronaut framework + Kotlin.
 
+### Frontend checks
+
+The client tests use Vitest, jsdom and Testing Library. Run these from `glomgold-webclient/`:
+
+```bash
+npm test              # unit/component tests
+npm run test:coverage # coverage report (text, lcov, html in coverage/) with enforced thresholds
+npm run lint          # Biome lint (includes tests)
+npm run build         # TypeScript check + Vite build
+```
+
+`npm run test:watch` starts Vitest in watch mode. CI and Sonar consume
+`glomgold-webclient/coverage/lcov.info` produced by the unit tests. The current
+monthly control panel files are excluded from coverage until the #20 remodel.
+
 ## Building Project
 
 To build the fat jar client version of the app, run the following command:
