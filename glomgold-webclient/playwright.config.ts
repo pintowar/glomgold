@@ -13,7 +13,7 @@ const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? `http://localhost:${
  * started, seeded and torn down automatically.
  */
 export default defineConfig({
-  testDir: "./e2e/real",
+  testDir: "./e2e",
   // Real mode shares one seeded database, so tests must not mutate concurrently.
   fullyParallel: false,
   workers: 1,
