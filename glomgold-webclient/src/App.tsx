@@ -191,6 +191,17 @@ const InnerApp = () => {
           <Route path="profile" element={<ProfilePanel />} />
           <Route path="*" element={<ErrorComponent />} />
         </Route>
+        {/* Explicit monthly register route from the route-split card (#18); `/panel` stays a working alias. */}
+        <Route
+          path="/monthly-items"
+          element={
+            <Authenticated key="monthly-items" fallback={<CatchAllNavigate to="/login" />}>
+              <AppLayout>
+                <ControlPanel />
+              </AppLayout>
+            </Authenticated>
+          }
+        />
         <Route
           element={
             <Authenticated key="login" fallback={<Outlet />}>

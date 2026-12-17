@@ -42,6 +42,22 @@ describe("panelDataProvider custom resources", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("deletes panel categories and groups when the server answers with an empty 200", async () => {
+    const fetchMock = mockApi([
+      { method: "DELETE", path: "/api/panel/categories/3", reply: { status: 200 } },
+      { method: "DELETE", path: "/api/panel/category-groups/4", reply: { status: 200 } },
+    ]);
+
+    await expect(
+      panelDataProvider.deleteOne({ resource: "panel/categories", id: 3 })
+    ).resolves.toEqual({ data: undefined });
+    await expect(
+      panelDataProvider.deleteOne({ resource: "panel/category-groups", id: 4 })
+    ).resolves.toEqual({ data: undefined });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("handles panel items endpoints including bulk delete", async () => {
     const fetchMock = mockApi([
       { method: "POST", path: "/api/panel/add-item", reply: json({ id: 7 }) },

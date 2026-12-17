@@ -48,6 +48,39 @@ npm run build         # TypeScript check + Vite build
 `glomgold-webclient/coverage/lcov.info` produced by the unit tests. The current
 monthly control panel files are excluded from coverage until the #20 remodel.
 
+### Real-backend end-to-end tests
+
+The Playwright suite in `glomgold-webclient/e2e/real/` drives the real SPA against
+a real Micronaut backend and a disposable PostgreSQL database. No API routes are
+stubbed, so contract breaks fail the suite.
+
+Prerequisites: a running Docker daemon, Node 24 and Java 25 (GraalVM CE 25 is used
+by the project Gradle build). Run from `glomgold-webclient/`:
+
+```bash
+npm run e2e:real   # one command: disposable DB + backend + Vite + Playwright
+npm run e2e:ui     # same orchestration, opens the Playwright UI
+```
+
+`npm run e2e:real` (via `scripts/run-e2e-real.mjs`) uses Testcontainers
+(`@testcontainers/postgresql`) to start a disposable `postgres:16-alpine`
+container on an ephemeral local port with a fresh `glomgold_e2e` database, then
+Playwright starts the backend with `MICRONAUT_ENVIRONMENTS=dev` (health check
+`/api/management/health`) and Vite on `:3000` proxying `/api` to it. The dev
+seed runs on the fresh database on every run; Testcontainers removes the
+container when the suite finishes. Set `E2E_POSTGRES_IMAGE`
+or `E2E_BACKEND_PORT` to override the defaults; without an explicit backend port
+the script picks the first free port starting at `8080`. If Java 25 is not the
+default JDK in your shell, export `JAVA_HOME` pointing to it before running.
+
+Seeded users: `admin/admin` (ROLE_ADMIN), `scrooge/123123` and `donald/123123`
+(common users).
+
+The real suite runs in CI only on pushes to `master` and `release/**`
+(`.github/workflows/e2e.yml`), uploading the Playwright HTML report and
+failure traces/recordings when the job fails. Develop and feature branches only
+run the Vitest unit/component suite; frontend coverage comes from Vitest too.
+
 ## Building Project
 
 To build the fat jar client version of the app, run the following command:

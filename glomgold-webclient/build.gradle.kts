@@ -29,6 +29,13 @@ tasks {
         args.set(listOf("run", "build"))
     }
 
+    register<NpmTask>("playwrightInstall") {
+        dependsOn(npmInstall)
+        group = "test"
+        description = "Install Playwright chromium browser and system deps"
+        args.set(listOf("exec", "playwright", "install", "--with-deps", "chromium"))
+    }
+
     register<NpmTask>("test") {
         dependsOn(npmInstall)
         group = "test"
@@ -36,10 +43,16 @@ tasks {
         args.set(listOf("run", "test"))
     }
 
+    register<NpmTask>("e2e") {
+        dependsOn("playwrightInstall")
+        group = "test"
+        description = "Real-backend e2e tests (Playwright + disposable PostgreSQL)"
+        args.set(listOf("run", "e2e:real"))
+    }
+
     register<Delete>("clean") {
         delete(project.layout.buildDirectory)
         delete("${project.projectDir}/coverage")
-        delete("${project.projectDir}/.nyc_output")
     }
 
     register<NpmTask>("coverageReport") {
