@@ -45,28 +45,35 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
     "@playwright/test": "^1.64.1",
+    "@testcontainers/postgresql": "^12.2.3",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "nyc": "^18.0.0",
-    "playwright-test-coverage": "^1.2.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.3.0",
     "tailwindcss": "^4.1.4",
+    "testcontainers": "^12.2.3",
     "typescript": "^5.9.3",
     "vite": "^8.4.2",
-    "vite-plugin-istanbul": "^9.0.1"
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "build": "tsc && refine build",
     "dev": "refine dev",
-    "e2e": "playwright test",
-    "e2e:ui": "playwright test --ui",
-    "e2e:coverage": "VITE_COVERAGE=true playwright test --project=chromium && npx nyc report --reporter=html --reporter=lcov --reporter=text --reporter=json --reporter=clover",
+    "e2e:real": "node scripts/run-e2e-real.mjs",
+    "e2e:ui": "node scripts/run-e2e-real.mjs --ui",
     "lint": "biome lint ./src ./e2e",
     "lint:fix": "biome lint --write ./src ./e2e",
     "refine": "refine",
     "start": "refine start",
-    "test": "node --test \"src/**/*.test.ts\""
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest"
   },
   "browserslist": {
     "production": [

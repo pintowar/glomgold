@@ -81,7 +81,7 @@ class PanelController(
     ): PanelOverallReport = panelService.overallReport(securityService.currentUserId(), accountId)
 
     @Post("/profile/password")
-    suspend fun profilePassword(passwords: ChangePassword): HttpResponse<Unit> =
+    suspend fun profilePassword(@Body passwords: ChangePassword): HttpResponse<Unit> =
         userRepository.findById(securityService.currentUserId()).let { user ->
             if (user?.checkPassword(passwords.actualPassword) == true) {
                 userRepository.update(user.apply { applyPassword(passwords.newPassword) })
