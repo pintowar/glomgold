@@ -63,7 +63,7 @@ export const authProvider: AuthProvider = {
     return storage.getSession();
   },
   onError: async (error) => {
-    if (getErrorStatus(error) === 401) {
+    if (getErrorStatus(error) === 401 && storage.isLoggedIn()) {
       const hash = typeof window !== "undefined" ? window.location.hash : "";
       storage.clearSession();
       return {
