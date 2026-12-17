@@ -1,14 +1,24 @@
-import { expect, test, type Page } from "playwright-test-coverage";
+import { expect, test, type Page } from "@playwright/test";
 
-import { gotoHash, hashParams, signedIn } from "../support";
+import {
+  confirmAlertDialog,
+  currentPeriodUtc,
+  expectToast,
+  gotoHash,
+  shiftPeriod,
+  signedIn,
+} from "../support";
 
-const openPanel = async (page: Page) => {
+const PERIOD = currentPeriodUtc();
+const PREVIOUS = shiftPeriod(PERIOD, -1);
+const NEXT = shiftPeriod(PERIOD, 1);
+
+const openPanel = async (page: Page, period: string = PERIOD) => {
   await signedIn(page, "common");
-  await gotoHash(page, "/panel");
+  await gotoHash(page, `/monthly-items?period=${period}`);
   await expect(page.getByTestId("period-summary-card")).toBeVisible();
+  await expect(page.getByTestId("month-items-card")).toBeVisible();
 };
-
-const row = (page: Page, key: number | string) => page.locator(`[data-item-key="${key}"]`);
 
 const rowByDescription = (page: Page, description: string) =>
   page.locator("[data-item-key]").filter({ hasText: description });
@@ -17,13 +27,15 @@ const addItem = async (page: Page, description: string, value: string) => {
   await page.getByTestId("add-item-description").fill(description);
   await page.getByTestId("add-item-value").fill(value);
   await page.getByTestId("add-item").click();
+  await expectToast(page, "Item salvo.");
   await expect(rowByDescription(page, description)).toBeVisible();
 };
 
 const deleteItem = async (page: Page, description: string) => {
   const item = rowByDescription(page, description);
   await item.getByTestId("item-delete").click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
+  await confirmAlertDialog(page);
+  await expectToast(page, "Item removido.");
   await expect(rowByDescription(page, description)).toHaveCount(0);
 };
 
@@ -33,48 +45,38 @@ test.describe("Panel control", () => {
 
     const leftRequest = page.waitForRequest((request) => {
       const url = new URL(request.url());
-      return url.pathname === "/api/panel";
+      return url.pathname === "/api/panel" && url.searchParams.get("period") === PREVIOUS;
     });
     await page.getByTestId("navigate-left").click();
-    const leftUrl = new URL((await leftRequest).url());
-    const previousPeriod = leftUrl.searchParams.get("period");
-    expect(previousPeriod).toBeTruthy();
+    await leftRequest;
+    await expect(page).toHaveURL(new RegExp(`period=${PREVIOUS}`));
 
     const rightRequest = page.waitForRequest((request) => {
       const url = new URL(request.url());
-      return url.pathname === "/api/panel" && url.searchParams.get("period") !== previousPeriod;
+      return url.pathname === "/api/panel" && url.searchParams.get("period") === PERIOD;
     });
     await page.getByTestId("navigate-right").click();
-    const rightUrl = new URL((await rightRequest).url());
-    expect(rightUrl.searchParams.get("period")).toBeTruthy();
+    await rightRequest;
+    await expect(page).toHaveURL(new RegExp(`period=${PERIOD}`));
   });
 
   test("account filter defaults to the first account and switches", async ({ page }) => {
     await openPanel(page);
 
     const filter = page.getByTestId("account-filter");
-    await expect(filter).toBeVisible();
-    const defaultText = await filter.innerText();
-    const defaultAccount = hashParams(page).get("account");
+    await expect(filter).toContainText("Conta Corrente");
 
-    const request = page.waitForRequest(
-      (r) => r.method() === "GET" && new URL(r.url()).pathname === "/api/panel" && new URL(r.url()).searchParams.get("accountId") !== null,
-    );
     await filter.click();
-    const options = page.getByRole("option");
-    const count = await options.count();
-    for (let i = 0; i < count; i++) {
-      const option = options.nth(i);
-      if ((await option.innerText()) !== defaultText) {
-        await option.click();
-        break;
-      }
-    }
+    const request = page.waitForRequest((candidate) => {
+      const url = new URL(candidate.url());
+      return url.pathname === "/api/panel" && url.searchParams.get("accountId") !== null;
+    });
+    await page.getByRole("option", { name: "Cartão de Crédito" }).click();
 
-    const request2 = await request;
-    const switchedAccount = new URL(request2.url()).searchParams.get("accountId");
-    expect(switchedAccount).not.toBe(defaultAccount);
-    await expect(page).toHaveURL(new RegExp(`account=${switchedAccount}`));
+    const accountId = new URL((await request).url()).searchParams.get("accountId");
+    expect(accountId).toBeTruthy();
+    await expect(page).toHaveURL(new RegExp(`account=${accountId}`));
+    await expect(filter).toContainText("Cartão de Crédito");
   });
 
   test("period summary shows totals and differences per tab", async ({ page }) => {
@@ -83,20 +85,34 @@ test.describe("Panel control", () => {
     const card = page.getByTestId("period-summary-card");
     await expect(card).toBeVisible();
 
-    // Saldo / Despesa / Receita tabs render with non-empty totals.
     for (const tab of ["Saldo", "Despesa", "Receita"]) {
       await card.getByRole("tab", { name: tab }).click();
-      await expect(card.getByTestId("monthly-value")).not.toBeEmpty();
-      await expect(card.getByTestId("monthly-diff")).not.toBeEmpty();
+      await expect(card.getByTestId("monthly-value")).toContainText("R$");
+      await expect(card.getByTestId("monthly-diff")).toContainText("%");
     }
   });
 
+  test("month picker changes period", async ({ page }) => {
+    await openPanel(page);
+
+    const monthPicker = page.getByTestId("month-picker");
+    await monthPicker.click();
+    await page.getByRole("option", { name: "janeiro", exact: true }).click();
+
+    const year = PERIOD.slice(0, 4);
+    await expect(page).toHaveURL(new RegExp(`period=${year}-01`));
+  });
+
   test.describe("month items", () => {
-    test("adds an item for the current account and period", async ({ page }) => {
+    test("adds an item and persists after reload", async ({ page }) => {
       await openPanel(page);
       const description = `e2e-add-${Date.now()}`;
 
       await addItem(page, description, "45");
+
+      await page.reload();
+      await expect(page.getByTestId("month-items-card")).toBeVisible();
+      await expect(rowByDescription(page, description)).toBeVisible();
 
       // Clean up.
       await deleteItem(page, description);
@@ -108,13 +124,18 @@ test.describe("Panel control", () => {
       await addItem(page, description, "45");
 
       const row = rowByDescription(page, description);
+      await expect(row).toBeVisible();
       const key = await row.getAttribute("data-item-key");
-      await row.getByTestId("item-edit").click();
-      const editedRow = page.locator(`[data-item-key="${key}"]`);
-      await editedRow.locator("input").nth(1).fill("150");
-      await editedRow.getByTestId("item-confirm").click();
+      expect(key).toBeTruthy();
+      const editableRow = page.locator(`[data-item-key="${key}"]`);
+      await editableRow.getByTestId("item-edit").click();
+      // Editing replaces the description text with an input, so keep using the
+      // stable data-item-key instead of filtering by displayed text.
+      await editableRow.locator('input[type="number"]').fill("150");
+      await editableRow.getByTestId("item-confirm").click();
 
-      await expect(page.locator(`[data-item-key="${key}"]`)).toBeVisible();
+      await expectToast(page, "Item salvo.");
+      await expect(rowByDescription(page, description)).toContainText("150,00");
 
       // Clean up.
       await deleteItem(page, description);
@@ -135,7 +156,8 @@ test.describe("Panel control", () => {
 
       await rowByDescription(page, description).getByRole("checkbox").check();
       await page.getByTestId("delete-selected").click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
+      await confirmAlertDialog(page);
+      await expectToast(page, "Item removido.");
 
       await expect(rowByDescription(page, description)).toHaveCount(0);
     });
@@ -146,13 +168,22 @@ test.describe("Panel control", () => {
       await addItem(page, description, "45");
 
       await rowByDescription(page, description).getByRole("checkbox").check();
-      const replicateRequest = page.waitForRequest(
+      const copyRequest = page.waitForRequest(
         (request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/panel/copy-items",
       );
       await page.getByTestId("replicate-month").click();
-      await replicateRequest;
+      await copyRequest;
+      await expectToast(page, "Itens replicados para o próximo mês com sucesso");
 
-      // Clean up.
+      // The copied item really exists in the next month.
+      await gotoHash(page, `/monthly-items?period=${NEXT}`);
+      const copiedRow = rowByDescription(page, description);
+      await expect(copiedRow).toBeVisible();
+      await deleteItem(page, description);
+
+      // Clean up the source item too.
+      await gotoHash(page, `/monthly-items?period=${PERIOD}`);
+      await expect(rowByDescription(page, description)).toBeVisible();
       await deleteItem(page, description);
     });
   });

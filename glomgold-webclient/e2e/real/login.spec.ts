@@ -1,6 +1,6 @@
-import { expect, test } from "playwright-test-coverage";
+import { expect, test } from "@playwright/test";
 
-import { gotoHash, loginViaUi, storedSession } from "./support";
+import { gotoHash, loginViaUi, logoutViaUi, signedIn, storedSession } from "./support";
 
 test.describe("Login", () => {
   test.beforeEach(async ({ page }) => {
@@ -17,6 +17,7 @@ test.describe("Login", () => {
 
     // The panel chrome (summary card + items/stats) renders.
     await expect(page.getByTestId("period-summary-card")).toBeVisible();
+    await expect(page.getByTestId("month-items-card")).toBeVisible();
 
     expect(await storedSession(page)).toContain("donald");
   });
@@ -37,5 +38,31 @@ test.describe("Login", () => {
     await expect(page.locator("[data-sonner-toast]")).toBeVisible();
     await expect(page).toHaveURL(/#\/login/);
     expect(await storedSession(page)).toBeNull();
+  });
+
+  test("logout clears the session and protects the panel again", async ({ page }) => {
+    await signedIn(page, "common");
+    await expect.poll(() => storedSession(page)).toContain("donald");
+
+    await logoutViaUi(page, "common");
+
+    await expect(page).toHaveURL(/#\/login/);
+    expect(await storedSession(page)).toBeNull();
+
+    await gotoHash(page, "/panel");
+    await expect(page).toHaveURL(/#\/login/);
+    await expect(page.locator("#username")).toBeVisible();
+  });
+
+  test("session survives a full page reload", async ({ page }) => {
+    await signedIn(page, "common");
+    await gotoHash(page, "/monthly-items");
+    await expect(page.getByTestId("period-summary-card")).toBeVisible();
+
+    await page.reload();
+
+    await expect(page).toHaveURL(/#\/monthly-items/);
+    await expect(page.getByTestId("period-summary-card")).toBeVisible();
+    expect(await storedSession(page)).toContain("donald");
   });
 });

@@ -1,14 +1,14 @@
-import { expect, test } from "playwright-test-coverage";
+import { expect, test } from "@playwright/test";
 
-import { gotoHash, signedIn } from "../support";
+import { currentYearUtc, gotoHash, signedIn } from "../support";
 
 test.describe("Panel yearly report", () => {
   test.beforeEach(async ({ page }) => {
     await signedIn(page, "common");
-    await gotoHash(page, "/panel/yearly-report");
+    await gotoHash(page, `/panel/yearly-report?period=${currentYearUtc()}`);
   });
 
-  test("renders the summary table and both charts", async ({ page }) => {
+  test("renders the summary table with real values and both charts", async ({ page }) => {
     const valueLinks = page.locator("table a");
     await expect(valueLinks.first()).toBeVisible();
 

@@ -34,26 +34,26 @@ const base: DataProvider = createSimpleRestDataProvider({
 const isPanelItems = (resource: string) => resource === "panel-items";
 const isPanelProfile = (resource: string) => resource === "panel-profile";
 const isPanelAccounts = (resource: string) => resource === "panel-accounts";
+// These panel endpoints answer DELETE with an empty 200 body; simple-rest's
+// deleteOne always calls response.json(), which turns a successful delete into
+// a parse error and an error notification.
+const isPanelCategory = (resource: string) =>
+  resource === "panel/categories" || resource === "panel/category-groups";
 
 const idsQuery = (ids: BaseRecord["id"][]) =>
   ids.map((id) => `id=${encodeURIComponent(String(id))}`).join("&");
 
-const custom = async ({
+const custom: NonNullable<DataProvider["custom"]> = async ({
   url,
   method,
   payload,
   query,
-}: {
-  url: string;
-  method: "get" | "delete" | "head" | "options" | "post" | "put" | "patch";
-  payload?: unknown;
-  query?: Record<string, unknown>;
 }) => {
   // The bundled simple-rest `custom` sends the body as text/plain, which the
   // backend rejects (415). Send proper JSON instead.
   const search = new URLSearchParams();
-  if (query) {
-    for (const [key, value] of Object.entries(query)) {
+  if (query && typeof query === "object") {
+    for (const [key, value] of Object.entries(query as Record<string, unknown>)) {
       if (value !== undefined && value !== null) search.set(key, String(value));
     }
   }
@@ -133,6 +133,12 @@ export const panelDataProvider: DataProvider = {
   }: DeleteOneParams<TVariables>) => {
     if (isPanelAccounts(resource)) {
       const data = await request<TData>(PANEL_URLS.account(id), { method: "DELETE" });
+      return { data };
+    }
+    if (isPanelCategory(resource)) {
+      const data = await request<TData>(`${API_URL}/${resource}/${encodeURIComponent(String(id))}`, {
+        method: "DELETE",
+      });
       return { data };
     }
     if (!isPanelItems(resource)) return base.deleteOne<TData, TVariables>({ resource, id, meta });

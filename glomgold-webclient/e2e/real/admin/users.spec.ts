@@ -1,6 +1,6 @@
-import { expect, test } from "playwright-test-coverage";
+import { expect, test } from "@playwright/test";
 
-import { gotoHash, signedIn } from "../support";
+import { gotoHash, signedIn, uniqueSuffix } from "../support";
 
 test.describe("Admin users", () => {
   test.beforeEach(async ({ page }) => {
@@ -10,9 +10,10 @@ test.describe("Admin users", () => {
   test("list renders the seeded user rows", async ({ page }) => {
     await gotoHash(page, "/admin/users");
 
+    const table = page.locator("#data-table tbody");
     await expect(page.locator("#data-table tbody tr[data-row-id]").first()).toBeVisible();
-    await expect(page.locator("#data-table tbody")).toContainText("Scrooge McDuck");
-    await expect(page.locator("#data-table tbody")).toContainText("Donald Duck");
+    await expect(table).toContainText("Scrooge McDuck");
+    await expect(table).toContainText("Donald Duck");
     await expect(page.getByRole("columnheader", { name: "Username" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "E-mail" })).toBeVisible();
   });
@@ -30,21 +31,24 @@ test.describe("Admin users", () => {
   });
 
   test("create form submits and the new user can be deleted", async ({ page }) => {
+    const suffix = uniqueSuffix();
+    const uniqueName = `Test User ${suffix}`;
+    const username = `testuser${suffix.replace(/[^a-z0-9]/gi, "")}`;
+
     await gotoHash(page, "/admin/users/create");
 
     await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Username", { exact: true })).toBeVisible();
     await expect(page.getByLabel("E-mail", { exact: true })).toBeVisible();
 
-    const uniqueName = `Test User ${Date.now()}`;
     await page.getByLabel("Name", { exact: true }).fill(uniqueName);
-    await page.getByLabel("Username", { exact: true }).fill(`testuser${Date.now()}`);
-    await page.getByLabel("E-mail", { exact: true }).fill(`testuser${Date.now()}@glomgold.com`);
+    await page.getByLabel("Username", { exact: true }).fill(username);
+    await page.getByLabel("E-mail", { exact: true }).fill(`${username}@glomgold.com`);
 
     await page.getByRole("button", { name: "Save" }).click();
 
-    // Back on the list, the new user appears; delete it again to keep the seed clean.
-    await expect(page).toHaveURL(/\/admin\/users/);
+    // Back on the list, the new user appears; delete it again to keep the run clean.
+    await expect(page).toHaveURL(/#\/admin\/users/);
     const row = page.locator("#data-table tbody tr[data-row-id]").filter({ hasText: uniqueName });
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "Delete" }).click();

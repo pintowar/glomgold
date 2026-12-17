@@ -39,23 +39,20 @@ tasks {
     register<NpmTask>("test") {
         dependsOn(npmInstall)
         group = "test"
-        description = "e2e test (mock suite; real-backend suite runs in the dedicated e2e workflow)"
-        args.set(listOf("run", "e2e:mock"))
+        description = "Unit and component tests (Vitest)"
+        args.set(listOf("run", "test"))
     }
 
     register<NpmTask>("e2e") {
         dependsOn("playwrightInstall")
         group = "test"
-        description = "e2e test against the real backend and PostgreSQL (E2E_MODE=real)"
+        description = "Real-backend e2e tests (Playwright + disposable PostgreSQL)"
         args.set(listOf("run", "e2e:real"))
-        description = "Unit and component tests (Vitest)"
-        args.set(listOf("run", "test"))
     }
 
     register<Delete>("clean") {
         delete(project.layout.buildDirectory)
         delete("${project.projectDir}/coverage")
-        delete("${project.projectDir}/.nyc_output")
     }
 
     register<NpmTask>("coverageReport") {

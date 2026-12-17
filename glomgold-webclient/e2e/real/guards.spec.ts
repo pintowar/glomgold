@@ -1,4 +1,4 @@
-import { expect, test } from "playwright-test-coverage";
+import { expect, test } from "@playwright/test";
 
 import { gotoHash, signedIn } from "./support";
 
@@ -24,18 +24,25 @@ test.describe("Route guards", () => {
     await expect(page.getByText("Management Info")).toBeVisible();
   });
 
-  test("common user visiting /panel stays", async ({ page }) => {
+  test("common user visiting /panel and /monthly-items stays", async ({ page }) => {
     await signedIn(page, "common");
     await gotoHash(page, "/panel");
 
     await expect(page).toHaveURL(/#\/panel$/);
     await expect(page.getByRole("link", { name: "Painel" })).toBeVisible();
+
+    await gotoHash(page, "/monthly-items");
+    await expect(page).toHaveURL(/#\/monthly-items$/);
+    await expect(page.getByTestId("period-summary-card")).toBeVisible();
   });
 
-  test("unauthenticated visit to /panel redirects to /login", async ({ page }) => {
+  test("unauthenticated visits to protected routes redirect to /login", async ({ page }) => {
     await gotoHash(page, "/panel");
 
     await expect(page).toHaveURL(/#\/login/);
     await expect(page.locator("#username")).toBeVisible();
+
+    await gotoHash(page, "/admin/users");
+    await expect(page).toHaveURL(/#\/login/);
   });
 });

@@ -1,6 +1,24 @@
-import { expect, test } from "playwright-test-coverage";
+import { expect, test, type Page } from "@playwright/test";
 
-import { gotoHash, signedIn } from "../support";
+import { confirmAlertDialog, expectToast, gotoHash, signedIn, uniqueSuffix } from "../support";
+
+const accountRow = (page: Page, name: string) =>
+  page.locator('[data-cy="accounts-panel"] tbody tr').filter({ hasText: name });
+
+const createAccount = async (page: Page, name: string) => {
+  await page.locator('[data-cy="new-account"]').click();
+  await page.locator('[data-cy="account-name"]').fill(name);
+  await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
+  await expectToast(page, "Conta criada.");
+  await expect(accountRow(page, name)).toBeVisible();
+};
+
+const deleteAccount = async (page: Page, name: string) => {
+  await accountRow(page, name).locator('[data-cy="remove-account"]').click();
+  await confirmAlertDialog(page);
+  await expectToast(page, "Conta removida.");
+  await expect(accountRow(page, name)).toHaveCount(0);
+};
 
 test.describe("Panel accounts", () => {
   test.beforeEach(async ({ page }) => {
@@ -11,38 +29,42 @@ test.describe("Panel accounts", () => {
   test("lists the user accounts", async ({ page }) => {
     // The seeded accounts are always present; other tests may add throwaway
     // accounts, so assert presence rather than exact counts.
-    await expect(page.locator('[data-cy="accounts-panel"] tbody tr')).toContainText(["Conta Corrente", "Cartão de Crédito"]);
+    const rows = page.locator('[data-cy="accounts-panel"] tbody tr');
+    await expect(rows).toContainText(["Conta Corrente"]);
+    await expect(rows).toContainText(["Cartão de Crédito"]);
   });
 
   test("creates an account", async ({ page }) => {
-    const uniqueName = `Poupança ${crypto.randomUUID()}`;
+    const uniqueName = `Poupança ${uniqueSuffix()}`;
 
-    await page.locator('[data-cy="new-account"]').click();
-    await page.locator('[data-cy="account-name"]').fill(uniqueName);
-    await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
-
-    const createdRow = page.locator('[data-cy="accounts-panel"] tbody tr').filter({ hasText: uniqueName });
-    await expect(createdRow).toBeVisible();
+    await createAccount(page, uniqueName);
 
     // Clean up the throwaway account.
-    await createdRow.locator('[data-cy="remove-account"]').click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
-    await expect(page.locator('[data-cy="accounts-panel"] tbody tr').filter({ hasText: uniqueName })).toHaveCount(0);
+    await deleteAccount(page, uniqueName);
+  });
+
+  test("edits an account", async ({ page }) => {
+    const suffix = uniqueSuffix();
+    const uniqueName = `Poupança ${suffix}`;
+    const editedName = `Poupança editada ${suffix}`;
+
+    await createAccount(page, uniqueName);
+
+    await accountRow(page, uniqueName).locator('[data-cy="edit-account"]').click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator('[data-cy="account-name"]')).toHaveValue(uniqueName);
+    await dialog.locator('[data-cy="account-name"]').fill(editedName);
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await expectToast(page, "Conta atualizada.");
+    await expect(accountRow(page, editedName)).toBeVisible();
+
+    await deleteAccount(page, editedName);
   });
 
   test("removes an account", async ({ page }) => {
-    // Create a throwaway account first so the seeded accounts stay intact.
-    const uniqueName = `Poupança ${crypto.randomUUID()}`;
-    await page.locator('[data-cy="new-account"]').click();
-    await page.locator('[data-cy="account-name"]').fill(uniqueName);
-    await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
+    const uniqueName = `Poupança ${uniqueSuffix()}`;
 
-    const row = page.locator('[data-cy="accounts-panel"] tbody tr').filter({ hasText: uniqueName });
-    await expect(row).toBeVisible();
-
-    await row.locator('[data-cy="remove-account"]').click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
-
-    await expect(page.locator('[data-cy="accounts-panel"] tbody tr').filter({ hasText: uniqueName })).toHaveCount(0);
+    await createAccount(page, uniqueName);
+    await deleteAccount(page, uniqueName);
   });
 });
