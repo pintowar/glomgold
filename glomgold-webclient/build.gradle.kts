@@ -43,6 +43,20 @@ tasks {
         args.set(listOf("run", "test"))
     }
 
+    register<NpmTask>("lint") {
+        dependsOn(npmInstall)
+        group = "verification"
+        description = "Lint client sources and e2e specs (Biome)"
+        args.set(listOf("run", "lint"))
+    }
+
+    register<NpmTask>("typecheck") {
+        dependsOn(npmInstall)
+        group = "verification"
+        description = "Type-check client sources (tsc --noEmit)"
+        args.set(listOf("run", "typecheck"))
+    }
+
     register<NpmTask>("e2e") {
         dependsOn("playwrightInstall")
         group = "test"

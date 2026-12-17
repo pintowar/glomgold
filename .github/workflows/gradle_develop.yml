@@ -1,112 +1,29 @@
 name: Glomgold Develop CI
+
 on:
   push:
-    # Sequence of patterns matched against refs/heads
     branches:
       - 'develop'
-      - 'feature/**'
-      - 'hotfix/**'
-      - 'bugfix/**'
       - 'release/**'
       - 'support/**'
+  pull_request:
+    branches:
+      - 'master'
+      - 'develop'
+      - 'release/**'
+      - 'support/**'
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  backend_tests:
-    name: Backend tests (Kotest + Testcontainers)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup execution context
-        uses: ./.github/actions/setup-context
-
-      - name: Run backend tests
-        run: |
-          EXTRA_ARGS=""
-          if [[ "${{ github.ref }}" == refs/heads/release/* ]]; then
-            EXTRA_ARGS="-Pnative"
-          fi
-          ./gradlew $EXTRA_ARGS clean :glomgold-webserver:coverageReport
-
-      - name: Upload JaCoCo report
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-jacoco-xml
-          path: glomgold-webserver/build/reports/jacoco/test/jacocoTestReport.xml
-          if-no-files-found: error
-
-  frontend_tests:
-    name: Frontend unit tests (Vitest)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup execution context
-        uses: ./.github/actions/setup-context
-
-      - name: Cache npm packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('glomgold-webclient/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-
-
-      - name: Cache Node.js toolchain (gradle-node)
-        uses: actions/cache@v4
-        with:
-          path: glomgold-webclient/.gradle/nodejs
-          key: ${{ runner.os }}-node-24.22.2
-          restore-keys: |
-            ${{ runner.os }}-node-
-
-      - name: Run frontend unit tests and coverage
-        run: ./gradlew clean :glomgold-webclient:coverageReport
-
-      - name: Upload frontend coverage
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-lcov
-          path: glomgold-webclient/coverage/lcov.info
-          if-no-files-found: error
-
-  sonar_scan:
-    name: Sonar analysis
-    runs-on: ubuntu-latest
-    needs: [backend_tests, frontend_tests]
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup execution context
-        uses: ./.github/actions/setup-context
-
-      - name: Download backend JaCoCo report
-        uses: actions/download-artifact@v4
-        with:
-          name: backend-jacoco-xml
-          path: glomgold-webserver/build/reports/jacoco/test/
-
-      - name: Download frontend lcov report
-        uses: actions/download-artifact@v4
-        with:
-          name: frontend-lcov
-          path: glomgold-webclient/coverage/
-
-      - name: Send both test results to Sonar
-        run: |
-          ./gradlew sonar --scan \
-          -Dscan.tag.CI \
-          -Dscan.tag.${{ github.event_name }} \
-          -Dscan.value.Job-ID=${{ github.run_id }} \
-          -Dscan.link.GitHub-Action=https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  verify:
+    name: Verify
+    uses: ./.github/workflows/verify.yml
+    secrets: inherit

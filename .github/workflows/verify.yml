@@ -1,0 +1,170 @@
+name: Glomgold Verification
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint & typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup execution context
+        uses: ./.github/actions/setup-context
+
+      - name: Cache npm packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('glomgold-webclient/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
+      - name: Cache Node.js toolchain (gradle-node)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: glomgold-webclient/.gradle/nodejs
+          key: ${{ runner.os }}-node-${{ hashFiles('glomgold-webclient/build.gradle.kts', 'glomgold-webclient/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - name: Run ktlint, Biome lint, and TypeScript typecheck
+        run: ./gradlew :glomgold-webserver:ktlintCheck :glomgold-webclient:lint :glomgold-webclient:typecheck
+
+  backend_tests:
+    name: Backend tests (Kotest + Testcontainers)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup execution context
+        uses: ./.github/actions/setup-context
+
+      - name: Run backend tests
+        run: |
+          EXTRA_ARGS=""
+          if [[ "${GITHUB_REF}" == refs/heads/release/* ]]; then
+            EXTRA_ARGS="-Pnative"
+          fi
+          ./gradlew ${EXTRA_ARGS} clean :glomgold-webserver:coverageReport
+
+      - name: Upload JaCoCo report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-jacoco-xml
+          path: glomgold-webserver/build/reports/jacoco/test/jacocoTestReport.xml
+          if-no-files-found: error
+
+      - name: Upload backend test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-test-reports
+          path: |
+            glomgold-webserver/build/reports/tests
+            glomgold-webserver/build/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend_tests:
+    name: Frontend unit tests (Vitest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup execution context
+        uses: ./.github/actions/setup-context
+
+      - name: Cache npm packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('glomgold-webclient/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
+      - name: Cache Node.js toolchain (gradle-node)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: glomgold-webclient/.gradle/nodejs
+          key: ${{ runner.os }}-node-${{ hashFiles('glomgold-webclient/build.gradle.kts', 'glomgold-webclient/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - name: Run frontend unit tests and coverage
+        run: ./gradlew clean :glomgold-webclient:coverageReport
+
+      - name: Upload frontend coverage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-lcov
+          path: glomgold-webclient/coverage/lcov.info
+          if-no-files-found: error
+
+      - name: Upload frontend test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-test-reports
+          path: glomgold-webclient/coverage
+          if-no-files-found: ignore
+          retention-days: 7
+
+  sonar_scan:
+    name: Sonar analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: [lint, backend_tests, frontend_tests]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup execution context
+        uses: ./.github/actions/setup-context
+
+      - name: Download backend JaCoCo report
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-jacoco-xml
+          path: glomgold-webserver/build/reports/jacoco/test/
+
+      - name: Download frontend lcov report
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: frontend-lcov
+          path: glomgold-webclient/coverage/
+
+      - name: Send both test results to Sonar
+        if: env.SONAR_TOKEN != ''
+        run: |
+          ./gradlew sonar --scan \
+            -Dsonar.analysis.ciEvent="${GITHUB_EVENT_NAME}" \
+            -Dsonar.analysis.runId="${GITHUB_RUN_ID}" \
+            -Dsonar.analysis.repository="${GITHUB_REPOSITORY}"
+
+      - name: Warn when Sonar token is unavailable
+        if: env.SONAR_TOKEN == ''
+        run: echo "::warning::SONAR_TOKEN is unavailable; skipping Sonar analysis."

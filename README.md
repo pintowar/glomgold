@@ -41,6 +41,7 @@ The client tests use Vitest, jsdom and Testing Library. Run these from `glomgold
 npm test              # unit/component tests
 npm run test:coverage # coverage report (text, lcov, html in coverage/) with enforced thresholds
 npm run lint          # Biome lint (includes tests)
+npm run typecheck     # TypeScript type check (tsc --noEmit)
 npm run build         # TypeScript check + Vite build
 ```
 
@@ -76,10 +77,11 @@ default JDK in your shell, export `JAVA_HOME` pointing to it before running.
 Seeded users: `admin/admin` (ROLE_ADMIN), `scrooge/123123` and `donald/123123`
 (common users).
 
-The real suite runs in CI only on pushes to `master` and `release/**`
+The real suite runs in CI on pull requests targeting `master` and `develop`,
+on pushes to `release/**`, and as a pre-release job in the `master` workflow
 (`.github/workflows/e2e.yml`), uploading the Playwright HTML report and
-failure traces/recordings when the job fails. Develop and feature branches only
-run the Vitest unit/component suite; frontend coverage comes from Vitest too.
+failure traces/recordings when the job fails. feature branches get the same
+suite once a pull request is opened; frontend coverage comes from Vitest.
 
 ## Building Project
 

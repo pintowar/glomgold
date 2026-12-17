@@ -1,57 +1,61 @@
 name: Glomgold Real-Backend E2E
 
 on:
-  push:
+  pull_request:
     branches:
       - master
+      - develop
+  push:
+    branches:
       - 'release/**'
+  merge_group:
+  workflow_call:
+  workflow_dispatch:
 
-env:
-  JAVA_VERSION: '25'
-  JAVA_DISTRO: 'graalvm-community'
-  NODE_VERSION: '24'
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   e2e:
     name: Real-backend e2e
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Setup GraalVM CE
-        uses: graalvm/setup-graalvm@v1
+      - name: Setup execution context
+        uses: ./.github/actions/setup-context
+
+      - name: Cache npm packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          java-version: ${{ env.JAVA_VERSION }}
-          distribution: ${{ env.JAVA_DISTRO }}
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('glomgold-webclient/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Cache Node.js toolchain (gradle-node)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: glomgold-webclient/package-lock.json
-
-      - name: Install client dependencies
-        working-directory: glomgold-webclient
-        run: npm ci
-
-      - name: Install Playwright browser
-        working-directory: glomgold-webclient
-        run: npx playwright install --with-deps chromium
+          path: glomgold-webclient/.gradle/nodejs
+          key: ${{ runner.os }}-node-${{ hashFiles('glomgold-webclient/build.gradle.kts', 'glomgold-webclient/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
 
       - name: Run real-backend e2e suite
-        working-directory: glomgold-webclient
-        run: npm run e2e:real
+        run: ./gradlew :glomgold-webclient:e2e
 
       - name: Upload Playwright report and traces
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: |

@@ -134,6 +134,7 @@ tasks {
     }
 
     optimizedDockerPushNative {
+        dependsOn("check")
         images.set(imagesTags)
         registryCredentials {
             username.set(project.findProperty("docker.user")?.toString() ?: System.getenv("DOCKER_USER"))
