@@ -58,10 +58,11 @@ tasks {
     }
 
     register<NpmTask>("e2e") {
-        dependsOn("playwrightInstall")
+        dependsOn("playwrightInstall", ":glomgold-webserver:nativeCompile")
         group = "test"
-        description = "Real-backend e2e tests (Playwright + disposable PostgreSQL)"
+        description = "Real-backend e2e tests (native backend + disposable PostgreSQL)"
         args.set(listOf("run", "e2e:real"))
+        environment.put("E2E_NATIVE_BACKEND_PREBUILT", "true")
     }
 
     register<Delete>("clean") {

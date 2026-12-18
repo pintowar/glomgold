@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 const inheritedEnv = Object.fromEntries(
@@ -6,6 +8,16 @@ const inheritedEnv = Object.fromEntries(
 
 const backendPort = process.env.E2E_BACKEND_PORT ?? "8080";
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? `http://localhost:${backendPort}/`;
+const nativeBackend =
+  process.env.E2E_BACKEND_COMMAND ??
+  path.join(
+    "..",
+    "glomgold-webserver",
+    "build",
+    "native",
+    "nativeCompile",
+    `glomgold-webserver${process.platform === "win32" ? ".exe" : ""}`
+  );
 
 /**
  * Real-backend suite: drives the SPA against the actual Micronaut backend and
@@ -32,8 +44,8 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      // The backend serves the API the SPA consumes (vite proxies /api to it).
-      command: "../gradlew -p .. :glomgold-webserver:run --console=plain",
+      // The native backend serves the API the SPA consumes (vite proxies /api to it).
+      command: nativeBackend,
       url: `http://127.0.0.1:${backendPort}/api/management/health`,
       env: {
         ...inheritedEnv,
@@ -46,7 +58,7 @@ export default defineConfig({
         DB_PASSWORD: process.env.DB_PASSWORD ?? "postgres",
       },
       reuseExistingServer: false,
-      timeout: 240_000,
+      timeout: 120_000,
     },
     {
       command: "npm run dev",

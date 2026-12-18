@@ -56,7 +56,7 @@ jobs:
       - name: Run backend tests
         run: |
           EXTRA_ARGS=""
-          if [[ "${GITHUB_REF}" == refs/heads/release/* ]]; then
+          if [[ "${GITHUB_REF}" == "refs/heads/master" || "${GITHUB_REF}" == refs/heads/release/* ]]; then
             EXTRA_ARGS="-Pnative"
           fi
           ./gradlew ${EXTRA_ARGS} clean :glomgold-webserver:coverageReport
