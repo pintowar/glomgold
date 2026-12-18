@@ -5,8 +5,6 @@ on:
     branches:
       - 'develop'
       - 'release/**'
-      - 'feature/**'
-      - 'support/**'
   pull_request:
     branches:
       - 'master'
@@ -27,6 +25,12 @@ concurrency:
 jobs:
   verify:
     name: Verify
+    # Same-repo release branches already run full verification on push (and gate
+    # the snapshot image), so the pull_request run must not repeat those jobs.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      !startsWith(github.head_ref, 'release/')
     uses: ./.github/workflows/verify.yml
     with:
       native: ${{ github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/release/') }}
@@ -62,11 +66,12 @@ jobs:
           node-cache: 'true'
 
       - name: Build and push snapshot Docker image
-        run: ./gradlew -Pprod -Psnapshot :glomgold-webserver:optimizedDockerPushNative \
-          -Dscan.tag.CI \
-          -Dscan.tag.${{ github.event_name }} \
-          -Dscan.value.Job-ID=${{ github.run_id }} \
-          -Dscan.link.GitHub-Action=https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ./gradlew -Pprod -Psnapshot :glomgold-webserver:optimizedDockerPushNative \
+            -Dscan.tag.CI \
+            -Dscan.tag.${{ github.event_name }} \
+            -Dscan.value.Job-ID=${{ github.run_id }} \
+            -Dscan.link.GitHub-Action=https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         env:
           DOCKER_USER: ${{ secrets.DOCKER_USER }}
           DOCKER_PASS: ${{ secrets.DOCKER_PASS }}
