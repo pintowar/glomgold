@@ -33,9 +33,12 @@ export const signedIn = async (page: Page, user: UserKind = "admin") => {
   await expect(page.getByRole("link", { name: user === "admin" ? "Dashboard" : "Painel" })).toBeVisible();
 };
 
-/** Logs out through the header user menu and waits for the login redirect. */
+/** Logs out through the sidebar user menu and waits for the login redirect. */
 export const logoutViaUi = async (page: Page, user: UserKind = "common") => {
-  await page.locator("header").getByRole("button", { name: CREDENTIALS[user].name }).click();
+  await page
+    .locator('[data-slot="sidebar-footer"]')
+    .getByRole("button", { name: new RegExp(CREDENTIALS[user].name) })
+    .click();
   await page.getByRole("menuitem", { name: /Sair|Logout/ }).click();
   await page.waitForURL(/#\/login/);
 };
