@@ -113,11 +113,16 @@ tasks {
         }
     }
 
+    val publishSnapshot = project.hasProperty("snapshot")
     val imagesTags =
-        listOf(
-            "pintowar/glomgold:$version",
-            "pintowar/glomgold:latest"
-        )
+        if (publishSnapshot) {
+            listOf("pintowar/glomgold:snapshot")
+        } else {
+            listOf(
+                "pintowar/glomgold:$version",
+                "pintowar/glomgold:latest"
+            )
+        }
 
     optimizedDockerfileNative {
         val isProd = project.hasProperty("prod")
