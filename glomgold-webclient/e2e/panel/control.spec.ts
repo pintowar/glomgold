@@ -37,6 +37,7 @@ const deleteItem = async (page: Page, description: string) => {
   await confirmAlertDialog(page);
   await expectToast(page, "Item removido.");
   await expect(rowByDescription(page, description)).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 };
 
 test.describe("Panel control", () => {
@@ -166,6 +167,8 @@ test.describe("Panel control", () => {
       await openPanel(page);
       const description = `e2e-replicate-${Date.now()}`;
       await addItem(page, description, "45");
+      const sourceKey = await rowByDescription(page, description).getAttribute("data-item-key");
+      expect(sourceKey).toBeTruthy();
 
       await rowByDescription(page, description).getByRole("checkbox").check();
       const copyRequest = page.waitForRequest(
@@ -175,15 +178,20 @@ test.describe("Panel control", () => {
       await copyRequest;
       await expectToast(page, "Itens replicados para o próximo mês com sucesso");
 
-      // The copied item really exists in the next month.
+      // The copied item really exists in the next month. Refine keeps the previous
+      // period's rows visible while the new period loads, so wait until the source
+      // row is gone before clicking on the copied row (otherwise the click races
+      // with the table replacing those rows).
       await gotoHash(page, `/monthly-items?period=${NEXT}`);
+      await expect(page.locator(`[data-item-key="${sourceKey}"]`)).toHaveCount(0);
       const copiedRow = rowByDescription(page, description);
       await expect(copiedRow).toBeVisible();
+      expect(await copiedRow.getAttribute("data-item-key")).not.toBe(sourceKey);
       await deleteItem(page, description);
 
       // Clean up the source item too.
       await gotoHash(page, `/monthly-items?period=${PERIOD}`);
-      await expect(rowByDescription(page, description)).toBeVisible();
+      await expect(page.locator(`[data-item-key="${sourceKey}"]`)).toBeVisible();
       await deleteItem(page, description);
     });
   });

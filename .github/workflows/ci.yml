@@ -1,4 +1,4 @@
-name: Glomgold Develop CI
+name: Glomgold CI
 
 on:
   push:
@@ -33,8 +33,13 @@ jobs:
     secrets: inherit
 
   e2e:
-    name: Real-backend e2e
-    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/release/')
+    name: E2E tests
+    if: >-
+      github.event_name == 'merge_group' ||
+      (github.event_name != 'pull_request' && github.event_name != 'merge_group' && startsWith(github.ref, 'refs/heads/release/')) ||
+      (github.event_name == 'pull_request' &&
+       (github.base_ref == 'master' || github.base_ref == 'develop') &&
+       !(github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')))
     uses: ./.github/workflows/e2e.yml
 
   publish_snapshot:

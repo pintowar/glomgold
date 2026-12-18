@@ -1,4 +1,4 @@
-name: Glomgold Master CI
+name: Glomgold Release
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
     secrets: inherit
 
   e2e:
-    name: Real-backend e2e
+    name: E2E tests
     uses: ./.github/workflows/e2e.yml
 
   gradle_build:

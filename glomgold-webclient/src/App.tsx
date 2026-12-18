@@ -9,7 +9,6 @@ import routerProvider, {
   NavigateToResource,
   UnsavedChangesNotifier,
 } from "@refinedev/react-router";
-import type { QueryClientConfig } from "@tanstack/react-query";
 import { HashRouter, Navigate, Outlet, Route, Routes } from "react-router";
 
 import { AppLayout } from "@/components/layout/app-layout";
@@ -21,8 +20,8 @@ import { LocaleProvider, useLocale } from "@/i18n/LocaleContext";
 import { normalizeLang } from "@/i18n/locale";
 import { buildI18nProvider } from "@/i18n/provider";
 import { authProvider } from "@/providers/auth";
-import { shouldRetryQuery } from "@/providers/authUtils";
 import { panelDataProvider } from "@/providers/data";
+import { queryClient } from "@/providers/queryClient";
 
 import { AccountCreate, AccountEdit, AccountList } from "@/pages/admin/accounts";
 import { CategoryCreate, CategoryEdit, CategoryList } from "@/pages/admin/categories";
@@ -46,14 +45,6 @@ const accessControlProvider = {
   can: async ({ resource }: { resource?: string }) => {
     const roles = ((await authProvider.getPermissions?.()) ?? []) as string[];
     return { can: roles.includes("ROLE_ADMIN") || !ADMIN_RESOURCES.includes(resource ?? "") };
-  },
-};
-
-const queryClientConfig: QueryClientConfig = {
-  defaultOptions: {
-    queries: {
-      retry: (failureCount, error) => shouldRetryQuery(failureCount, error),
-    },
   },
 };
 
@@ -127,7 +118,7 @@ const InnerApp = () => {
       options={{
         syncWithLocation: true,
         warnWhenUnsavedChanges: true,
-        reactQuery: { clientConfig: queryClientConfig },
+        reactQuery: { clientConfig: queryClient },
       }}
     >
       <Routes>
