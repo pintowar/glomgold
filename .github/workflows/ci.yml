@@ -62,11 +62,12 @@ jobs:
           node-cache: 'true'
 
       - name: Build and push snapshot Docker image
-        run: ./gradlew -Pprod -Psnapshot :glomgold-webserver:optimizedDockerPushNative \
-          -Dscan.tag.CI \
-          -Dscan.tag.${{ github.event_name }} \
-          -Dscan.value.Job-ID=${{ github.run_id }} \
-          -Dscan.link.GitHub-Action=https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ./gradlew -Pprod -Psnapshot :glomgold-webserver:optimizedDockerPushNative \
+            -Dscan.tag.CI \
+            -Dscan.tag.${{ github.event_name }} \
+            -Dscan.value.Job-ID=${{ github.run_id }} \
+            -Dscan.link.GitHub-Action=https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         env:
           DOCKER_USER: ${{ secrets.DOCKER_USER }}
           DOCKER_PASS: ${{ secrets.DOCKER_PASS }}
