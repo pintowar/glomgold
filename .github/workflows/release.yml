@@ -1,4 +1,4 @@
-name: Glomgold Master CI
+name: Glomgold Release
 
 on:
   push:
