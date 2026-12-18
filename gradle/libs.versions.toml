@@ -8,7 +8,7 @@ gradle-micronaut = "5.0.2"
 gradle-git = "4.0.1"
 gradle-liquibase = "3.1.0"
 ktlint = "1.8.0"
-jacoco = "0.8.16"
+kover = "0.9.11"
 
 [libraries]
 gradleplugin-kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -26,6 +26,7 @@ gradleplugin-release = { module = "net.researchgate:gradle-release", version = "
 gradleplugin-ktlint = { module = "org.jlleitschuh.gradle:ktlint-gradle", version = "14.2.0" }
 gradleplugin-sonarqube = { module = "org.sonarsource.scanner.gradle:sonarqube-gradle-plugin", version = "7.5.0.8588" }
 gradleplugin-mokkery = { module = "dev.mokkery:mokkery-gradle", version = "3.7.0" }
+gradleplugin-kover = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib-jdk8", version.ref = "kotlin" }

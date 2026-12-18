@@ -5,12 +5,14 @@ on:
     branches:
       - 'develop'
       - 'release/**'
+      - 'feature/**'
       - 'support/**'
   pull_request:
     branches:
       - 'master'
       - 'develop'
       - 'release/**'
+      - 'feature/**'
       - 'support/**'
   merge_group:
   workflow_dispatch:
