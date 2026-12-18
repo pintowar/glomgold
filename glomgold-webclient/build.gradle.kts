@@ -9,6 +9,13 @@ description = "Glomgold Web Client"
 
 project.layout.buildDirectory.set(file("dist"))
 
+// Playwright resolves this path on its own when it is not provided; Gradle stays the source of truth.
+val nativeBackendBinary =
+    rootProject.layout.projectDirectory.file(
+        "glomgold-webserver/build/native/nativeCompile/glomgold-webserver" +
+            if (System.getProperty("os.name").startsWith("Windows")) ".exe" else ""
+    )
+
 node {
     version.set("24.22.2")
     download.set(true)
@@ -43,11 +50,27 @@ tasks {
         args.set(listOf("run", "test"))
     }
 
+    register<NpmTask>("lint") {
+        dependsOn(npmInstall)
+        group = "verification"
+        description = "Lint client sources and e2e specs (Biome)"
+        args.set(listOf("run", "lint"))
+    }
+
+    register<NpmTask>("typecheck") {
+        dependsOn(npmInstall)
+        group = "verification"
+        description = "Type-check client sources (tsc --noEmit)"
+        args.set(listOf("run", "typecheck"))
+    }
+
     register<NpmTask>("e2e") {
-        dependsOn("playwrightInstall")
+        dependsOn("playwrightInstall", ":glomgold-webserver:nativeCompile")
         group = "test"
-        description = "Real-backend e2e tests (Playwright + disposable PostgreSQL)"
+        description = "Real-backend e2e tests (native backend + disposable PostgreSQL)"
         args.set(listOf("run", "e2e:real"))
+        environment.put("E2E_NATIVE_BACKEND_PREBUILT", "true")
+        environment.put("E2E_BACKEND_COMMAND", nativeBackendBinary.asFile.absolutePath)
     }
 
     register<Delete>("clean") {

@@ -41,6 +41,7 @@ The client tests use Vitest, jsdom and Testing Library. Run these from `glomgold
 npm test              # unit/component tests
 npm run test:coverage # coverage report (text, lcov, html in coverage/) with enforced thresholds
 npm run lint          # Biome lint (includes tests)
+npm run typecheck     # TypeScript type check (tsc --noEmit)
 npm run build         # TypeScript check + Vite build
 ```
 
@@ -55,19 +56,22 @@ a real Micronaut backend and a disposable PostgreSQL database. No API routes are
 stubbed, so contract breaks fail the suite.
 
 Prerequisites: a running Docker daemon, Node 24 and Java 25 (GraalVM CE 25 is used
-by the project Gradle build). Run from `glomgold-webclient/`:
+by the project Gradle build), plus the native-image C toolchain. Run from
+`glomgold-webclient/`:
 
 ```bash
-npm run e2e:real   # one command: disposable DB + backend + Vite + Playwright
+npm run e2e:real   # builds the native backend, then disposable DB + Vite + Playwright
 npm run e2e:ui     # same orchestration, opens the Playwright UI
 ```
 
-`npm run e2e:real` (via `scripts/run-e2e-real.mjs`) uses Testcontainers
+`npm run e2e:real` (via `scripts/run-e2e-real.mjs`) builds the Micronaut backend
+as a GraalVM native image (`:glomgold-webserver:nativeCompile`) unless it was
+already prebuilt by `./gradlew :glomgold-webclient:e2e`, uses Testcontainers
 (`@testcontainers/postgresql`) to start a disposable `postgres:16-alpine`
 container on an ephemeral local port with a fresh `glomgold_e2e` database, then
-Playwright starts the backend with `MICRONAUT_ENVIRONMENTS=dev` (health check
-`/api/management/health`) and Vite on `:3000` proxying `/api` to it. The dev
-seed runs on the fresh database on every run; Testcontainers removes the
+Playwright starts the native binary with `MICRONAUT_ENVIRONMENTS=dev` (health
+check `/api/management/health`) and Vite on `:3000` proxying `/api` to it. The
+dev seed runs on the fresh database on every run; Testcontainers removes the
 container when the suite finishes. Set `E2E_POSTGRES_IMAGE`
 or `E2E_BACKEND_PORT` to override the defaults; without an explicit backend port
 the script picks the first free port starting at `8080`. If Java 25 is not the
@@ -76,10 +80,13 @@ default JDK in your shell, export `JAVA_HOME` pointing to it before running.
 Seeded users: `admin/admin` (ROLE_ADMIN), `scrooge/123123` and `donald/123123`
 (common users).
 
-The real suite runs in CI only on pushes to `master` and `release/**`
+The real suite runs in CI on pull requests targeting `master` and `develop`,
+on pushes to `release/**` (called by the develop workflow, where it also gates
+the `snapshot` Docker image), and as a pre-release job in the `master` workflow
 (`.github/workflows/e2e.yml`), uploading the Playwright HTML report and
-failure traces/recordings when the job fails. Develop and feature branches only
-run the Vitest unit/component suite; frontend coverage comes from Vitest too.
+failure traces/recordings when the job fails. It runs against the GraalVM
+native backend, not the JVM dev server. Feature branches get the same suite
+once a pull request is opened; frontend coverage comes from Vitest.
 
 ## Building Project
 
