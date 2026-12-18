@@ -3,7 +3,6 @@ import { Calculator, DollarSign, ShoppingCart } from "lucide-react";
 
 import { HeatMapChart } from "@/components/panel/report/HeatMapChart";
 import { YearChart } from "@/components/panel/report/YearChart";
-import { PageHeader } from "@/components/common/PageHeader";
 import { SelectInput } from "@/components/common/form-fields";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,7 +64,6 @@ export const OverallReportPanel = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={translate("panel.overall.title", "Overall Report")} />
       <Card>
         <CardContent>
           <SelectInput

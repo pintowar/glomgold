@@ -6,7 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { ImportCsvButton } from "@/components/admin/ImportCsvButton";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageActions } from "@/components/common/PageActions";
 import { CategoryBadge } from "@/components/common/CategoryBadge";
 import { ItemTypeIcon } from "@/components/common/ItemTypeIcon";
 import { ResourceActions } from "@/components/common/ResourceActions";
@@ -112,7 +112,7 @@ export const ItemList = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={translate("items.items", "Items")} actions={<ImportCsvButton />} />
+      <PageActions actions={<ImportCsvButton />} />
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
         <Card>
           <CardContent>

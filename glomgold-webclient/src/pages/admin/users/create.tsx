@@ -3,7 +3,7 @@ import { useTranslate, type HttpError } from "@refinedev/core";
 import { Link } from "react-router";
 
 import { UserFormFields } from "@/components/admin/UserFormFields";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageActions } from "@/components/common/PageActions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { IUser } from "@/interfaces";
@@ -23,9 +23,7 @@ export const UserCreate = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={translate("users.new", "New User")}
-        actions={
+      <PageActions actions={
           <Button variant="outline" asChild>
             <Link to="/admin/users">Back</Link>
           </Button>

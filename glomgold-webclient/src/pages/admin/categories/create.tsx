@@ -3,7 +3,7 @@ import { useTranslate, type HttpError } from "@refinedev/core";
 import { Link } from "react-router";
 
 import { CategoryFormFields } from "@/components/admin/CategoryFormFields";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageActions } from "@/components/common/PageActions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCategories } from "@/hooks/useCategories";
@@ -29,9 +29,7 @@ export const CategoryCreate = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={translate("panel.category.new", "New Category")}
-        actions={
+      <PageActions actions={
           <Button variant="outline" asChild>
             <Link to="/admin/categories">Back</Link>
           </Button>
