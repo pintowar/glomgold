@@ -22,14 +22,14 @@ export const Login = () => {
   } = useForm<ILoginForm>({ defaultValues: { username: "", password: "" } });
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex justify-center">
           <img src={logo} alt="Glomgold Logo" className="h-24" />
         </div>
         <Card>
           <CardHeader>
-            <CardTitle className="text-center text-xl">
+            <CardTitle className="text-center text-[22px] leading-[1.25] font-normal">
               {translate("pages.login.title", "Sign in your account")}
             </CardTitle>
           </CardHeader>

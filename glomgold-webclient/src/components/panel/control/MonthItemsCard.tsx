@@ -246,13 +246,13 @@ export const MonthItemsCard = ({
             </Button>
           </ConfirmDeleteButton>
           <Input
-            className="ml-auto w-[160px]"
+            className="ml-auto w-[190px]"
             placeholder={translate("panel.items.filter.searchPlaceholder", { dataIndex: "description" }, "Search description")}
             value={initialSearch}
             onChange={(event) => onSearchChange?.(event.target.value)}
           />
           <Input
-            className="w-[120px]"
+            className="w-[130px]"
             placeholder={translate("panel.items.column.value", "Value")}
             value={valueFilter}
             onChange={(event) => setValueFilter(event.target.value)}

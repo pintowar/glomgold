@@ -19,12 +19,12 @@ export const AppHeader = () => {
   const { data: user } = useGetIdentity<SessionUser>();
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-4 border-b bg-sidebar px-4">
+    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-sidebar/95 px-4 backdrop-blur">
       <SidebarTrigger className="md:hidden" />
       <div className="flex flex-1 items-center justify-end gap-3">
         <ThemeToggle />
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2 text-sm font-semibold outline-none">
+          <DropdownMenuTrigger className="flex h-11 items-center gap-2 rounded-md px-2 text-sm font-bold outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <User className="size-4" />
             {user?.name ?? translate("header.user.fallback", "Logged user")}
           </DropdownMenuTrigger>

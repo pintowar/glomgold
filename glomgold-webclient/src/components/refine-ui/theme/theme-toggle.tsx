@@ -35,11 +35,11 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       onClick={cycleTheme}
       className={cn(
         "rounded-full",
-        "border-sidebar-border",
+        "border-border",
         "bg-transparent",
         className,
-        "h-10",
-        "w-10"
+        "h-11",
+        "w-11"
       )}
     >
       <Sun

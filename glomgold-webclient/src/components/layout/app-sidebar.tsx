@@ -92,7 +92,7 @@ export const AppSidebar = () => {
           className="flex min-w-0 items-center gap-2 overflow-hidden group-data-[collapsible=icon]:hidden"
         >
           <img src={logo} alt="Glomgold" className="h-6 w-6 shrink-0" />
-          <span className="text-sm font-bold">Glomgold</span>
+          <span className="text-base font-bold tracking-tight">Glomgold</span>
         </Link>
         <SidebarTrigger className="ml-auto group-data-[collapsible=icon]:mx-auto" />
       </SidebarHeader>
@@ -117,7 +117,7 @@ export const AppSidebar = () => {
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild tooltip={translate("header.menu.profile", "Profile")}>
