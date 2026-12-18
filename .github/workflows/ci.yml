@@ -33,7 +33,7 @@ jobs:
     secrets: inherit
 
   e2e:
-    name: Real-backend e2e
+    name: E2E tests
     if: >-
       github.event_name == 'merge_group' ||
       (github.event_name != 'pull_request' && github.event_name != 'merge_group' && startsWith(github.ref, 'refs/heads/release/')) ||

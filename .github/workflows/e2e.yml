@@ -1,4 +1,4 @@
-name: Glomgold Real-Backend E2E
+name: Glomgold E2E
 
 on:
   workflow_call:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   e2e:
-    name: Real-backend e2e
+    name: E2E tests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -39,7 +39,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-playwright-
 
-      - name: Run real-backend e2e suite
+      - name: Run E2E suite
         run: ./gradlew :glomgold-webclient:e2e
 
       - name: Upload Playwright report and traces

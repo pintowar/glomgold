@@ -8,7 +8,7 @@ test.describe("Session expiry", () => {
     await context.clearCookies();
 
     // The browser still holds the client-side session metadata; reloading hits
-    // the real backend without the cookie and must reject it with 401.
+    // the backend without the cookie and must reject it with 401.
     await page.reload();
 
     await expect(page).toHaveURL(/#\/login/);
