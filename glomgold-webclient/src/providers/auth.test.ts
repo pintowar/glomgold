@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SESSION_KEY } from "../constants";
 import { errorJson, json, mockApi } from "../test/api";
 import { authProvider } from "./auth";
+import { queryClient } from "./queryClient";
 import type { SessionUser } from "./session";
 
 const userSession: SessionUser = {
@@ -26,6 +27,27 @@ const storedSession = (): SessionUser | null => {
 describe("authProvider", () => {
   beforeEach(() => {
     localStorage.clear();
+    queryClient.clear();
+  });
+
+  it("drops cached queries on login and logout so stale errors cannot outlive the session", async () => {
+    queryClient.setQueryData(["stale-session-error"], { message: "401" });
+    mockApi([
+      { method: "POST", path: "/api/login", reply: json({}) },
+      { method: "GET", path: "/api/auth/me", reply: json(userSession) },
+    ]);
+
+    await expect(authProvider.login?.({ username: "donald", password: "secret" })).resolves.toEqual({
+      success: true,
+      redirectTo: "/panel",
+    });
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+
+    queryClient.setQueryData(["stale-session-data"], { id: 1 });
+    mockApi([{ method: "POST", path: "/api/logout", reply: json({}) }]);
+
+    await expect(authProvider.logout?.({})).resolves.toEqual({ success: true, redirectTo: "/login" });
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 
   it("logs in a regular user, stores the session and redirects to /panel", async () => {
