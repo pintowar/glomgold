@@ -19,22 +19,8 @@ jobs:
 
       - name: Setup execution context
         uses: ./.github/actions/setup-context
-
-      - name: Cache npm packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('glomgold-webclient/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-
-
-      - name: Cache Node.js toolchain (gradle-node)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: glomgold-webclient/.gradle/nodejs
-          key: ${{ runner.os }}-node-${{ hashFiles('glomgold-webclient/build.gradle.kts', 'glomgold-webclient/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
+          node-cache: 'true'
 
       - name: Run ktlint, Biome lint, and TypeScript typecheck
         run: ./gradlew :glomgold-webserver:ktlintCheck :glomgold-webclient:lint :glomgold-webclient:typecheck
@@ -91,22 +77,8 @@ jobs:
 
       - name: Setup execution context
         uses: ./.github/actions/setup-context
-
-      - name: Cache npm packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('glomgold-webclient/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-
-
-      - name: Cache Node.js toolchain (gradle-node)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: glomgold-webclient/.gradle/nodejs
-          key: ${{ runner.os }}-node-${{ hashFiles('glomgold-webclient/build.gradle.kts', 'glomgold-webclient/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
+          node-cache: 'true'
 
       - name: Run frontend unit tests and coverage
         run: ./gradlew clean :glomgold-webclient:coverageReport

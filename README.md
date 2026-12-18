@@ -81,7 +81,8 @@ Seeded users: `admin/admin` (ROLE_ADMIN), `scrooge/123123` and `donald/123123`
 (common users).
 
 The real suite runs in CI on pull requests targeting `master` and `develop`,
-on pushes to `release/**`, and as a pre-release job in the `master` workflow
+on pushes to `release/**` (called by the develop workflow, where it also gates
+the `snapshot` Docker image), and as a pre-release job in the `master` workflow
 (`.github/workflows/e2e.yml`), uploading the Playwright HTML report and
 failure traces/recordings when the job fails. It runs against the GraalVM
 native backend, not the JVM dev server. Feature branches get the same suite

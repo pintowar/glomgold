@@ -30,11 +30,16 @@ jobs:
     uses: ./.github/workflows/verify.yml
     secrets: inherit
 
+  e2e:
+    name: Real-backend e2e
+    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/release/')
+    uses: ./.github/workflows/e2e.yml
+
   publish_snapshot:
     name: Publish snapshot Docker image
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    needs: [verify]
+    needs: [verify, e2e]
     if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/release/')
     environment: release
     steps:
@@ -46,25 +51,11 @@ jobs:
 
       - name: Setup execution context
         uses: ./.github/actions/setup-context
-
-      - name: Cache npm packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('glomgold-webclient/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-
-
-      - name: Cache Node.js toolchain (gradle-node)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: glomgold-webclient/.gradle/nodejs
-          key: ${{ runner.os }}-node-${{ hashFiles('glomgold-webclient/build.gradle.kts', 'glomgold-webclient/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
+          node-cache: 'true'
 
       - name: Build and push snapshot Docker image
-        run: ./gradlew -Pprod -Psnapshot clean :glomgold-webserver:optimizedDockerPushNative --scan \
+        run: ./gradlew -Pprod -Psnapshot clean :glomgold-webserver:optimizedDockerPushNative \
           -Dscan.tag.CI \
           -Dscan.tag.${{ github.event_name }} \
           -Dscan.value.Job-ID=${{ github.run_id }} \
