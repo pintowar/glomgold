@@ -194,6 +194,9 @@ graalvmNative {
     }
 }
 
+// ktlint forces multiline chains with 4+ operators, so keep the AOT version as a provider.
+val microAotVersion = libs.versions.micro.aot
+
 micronaut {
     version(libs.versions.micronaut.get())
     runtime("netty")
@@ -205,7 +208,7 @@ micronaut {
     aot {
         // Please review carefully the optimizations enabled below
         // Check https://micronaut-projects.github.io/micronaut-aot/latest/guide/ for more details
-        version.set(libs.versions.micro.aot.get())
+        version.set(microAotVersion.get())
         optimizeServiceLoading.set(false)
         convertYamlToJava.set(false)
         precomputeOperations.set(true)
