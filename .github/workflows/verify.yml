@@ -2,6 +2,11 @@ name: Glomgold Verification
 
 on:
   workflow_call:
+    inputs:
+      native:
+        description: Also run the backend tests as a GraalVM native test binary
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,13 +44,8 @@ jobs:
       - name: Setup execution context
         uses: ./.github/actions/setup-context
 
-      - name: Run backend tests
-        run: |
-          EXTRA_ARGS=""
-          if [[ "${GITHUB_REF}" == "refs/heads/master" || "${GITHUB_REF}" == refs/heads/release/* ]]; then
-            EXTRA_ARGS="-Pnative"
-          fi
-          ./gradlew ${EXTRA_ARGS} clean :glomgold-webserver:coverageReport
+      - name: Run backend tests and coverage
+        run: ./gradlew :glomgold-webserver:coverageReport
 
       - name: Upload Kover report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -65,6 +65,32 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  backend_native_tests:
+    name: Backend native tests (GraalVM)
+    if: ${{ inputs.native }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup execution context
+        uses: ./.github/actions/setup-context
+
+      - name: Run native backend tests
+        run: ./gradlew :glomgold-webserver:nativeTest
+
+      - name: Upload native test results on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-native-test-reports
+          path: glomgold-webserver/build/test-results/test-native
+          if-no-files-found: ignore
+          retention-days: 7
+
   frontend_tests:
     name: Frontend unit tests (Vitest)
     runs-on: ubuntu-24.04
@@ -81,7 +107,7 @@ jobs:
           node-cache: 'true'
 
       - name: Run frontend unit tests and coverage
-        run: ./gradlew clean :glomgold-webclient:coverageReport
+        run: ./gradlew :glomgold-webclient:coverageReport
 
       - name: Upload frontend coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

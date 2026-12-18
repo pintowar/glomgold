@@ -17,6 +17,8 @@ jobs:
   verify:
     name: Verify
     uses: ./.github/workflows/verify.yml
+    with:
+      native: true
     secrets: inherit
 
   e2e:
@@ -49,7 +51,7 @@ jobs:
 
       - name: Run Gradle release and publish Docker image
         run: |
-          ./gradlew -Pprod clean release -Prelease.useAutomaticVersion=true \
+          ./gradlew -Pprod release -Prelease.useAutomaticVersion=true \
             -Dscan.tag.CI \
             -Dscan.tag.${{ github.event_name }} \
             -Dscan.value.Job-ID=${{ github.run_id }} \

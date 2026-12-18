@@ -28,6 +28,8 @@ jobs:
   verify:
     name: Verify
     uses: ./.github/workflows/verify.yml
+    with:
+      native: ${{ github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/release/') }}
     secrets: inherit
 
   e2e:
@@ -55,7 +57,7 @@ jobs:
           node-cache: 'true'
 
       - name: Build and push snapshot Docker image
-        run: ./gradlew -Pprod -Psnapshot clean :glomgold-webserver:optimizedDockerPushNative \
+        run: ./gradlew -Pprod -Psnapshot :glomgold-webserver:optimizedDockerPushNative \
           -Dscan.tag.CI \
           -Dscan.tag.${{ github.event_name }} \
           -Dscan.value.Job-ID=${{ github.run_id }} \
