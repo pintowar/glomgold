@@ -7,6 +7,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { ImportCsvButton } from "@/components/admin/ImportCsvButton";
 import { PageActions } from "@/components/common/PageActions";
+import { CreateButton } from "@/components/refine-ui/buttons/create";
 import { CategoryBadge } from "@/components/common/CategoryBadge";
 import { ItemTypeIcon } from "@/components/common/ItemTypeIcon";
 import { ResourceActions } from "@/components/common/ResourceActions";
@@ -100,6 +101,7 @@ export const ItemList = () => {
   const table = useTable<IItem>({
     refineCoreProps: { resource: "items", syncWithLocation: true },
     columns,
+    initialState: { columnPinning: { right: ["actions"] } },
   });
 
   const onSearch = ({ description, userId, accountId, origin }: FilterValues) =>
@@ -111,9 +113,16 @@ export const ItemList = () => {
     ]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageActions actions={<ImportCsvButton />} />
-      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+    <div className="flex min-w-0 flex-col gap-4">
+      <PageActions
+        actions={
+          <>
+            <CreateButton />
+            <ImportCsvButton />
+          </>
+        }
+      />
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card>
           <CardContent>
             <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSearch)}>

@@ -79,6 +79,7 @@ export const CategoryList = () => {
   const table = useTable<ICategory>({
     refineCoreProps: { resource: "categories", syncWithLocation: true },
     columns,
+    initialState: { columnPinning: { right: ["actions"] } },
   });
 
   const onSearch = ({ name, groupId, userId }: FilterValues) =>
@@ -89,9 +90,9 @@ export const CategoryList = () => {
     ]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageActions actions={<CreateButton />} />
-      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card>
           <CardContent>
             <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSearch)}>

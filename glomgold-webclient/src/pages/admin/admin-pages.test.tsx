@@ -162,6 +162,7 @@ describe("admin list pages", () => {
     expect(screen.getByRole("combobox", { name: "User" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Account" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Origin" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create" })).toHaveAttribute("href", "#/admin/items/create");
     expect(screen.getByRole("button", { name: "Import" })).toBeInTheDocument();
 
     const table = await screen.findByRole("table");

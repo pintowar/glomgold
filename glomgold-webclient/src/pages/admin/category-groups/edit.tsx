@@ -25,7 +25,8 @@ export const CategoryGroupEdit = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageActions actions={
+      <PageActions
+        actions={
           <Button variant="outline" asChild>
             <Link to="/admin/category-groups">Back</Link>
           </Button>
@@ -43,12 +44,17 @@ export const CategoryGroupEdit = () => {
               userOptions={userOptions}
               userDisabled
             />
-            <div>
-              <Button onClick={saveButtonProps.onClick} disabled={saveButtonProps.disabled}>
-                {translate("buttons.save", "Save")}
-              </Button>
-            </div>
           </form>
+          <div className="mt-4 flex items-center justify-end gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/admin/category-groups">
+                {translate("panel.items.importCancel", "Cancel")}
+              </Link>
+            </Button>
+            <Button onClick={saveButtonProps.onClick} disabled={saveButtonProps.disabled}>
+              {translate("buttons.save", "Save")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

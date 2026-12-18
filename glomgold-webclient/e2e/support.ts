@@ -57,7 +57,10 @@ export const toast = (page: Page) => page.locator("[data-sonner-toast]").last();
 
 /** Waits for the confirm dialog/popover action. */
 export const confirmAlertDialog = async (page: Page) => {
-  await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /^(Continue|Delete|Remover)$/ })
+    .click();
 };
 
 export const expectToast = async (page: Page, text?: string | RegExp) => {

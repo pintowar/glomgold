@@ -23,7 +23,8 @@ export const UserCreate = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageActions actions={
+      <PageActions
+        actions={
           <Button variant="outline" asChild>
             <Link to="/admin/users">Back</Link>
           </Button>
@@ -33,12 +34,17 @@ export const UserCreate = () => {
         <CardContent>
           <form className="flex max-w-xl flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
             <UserFormFields register={register} control={control} errors={errors} />
-            <div>
-              <Button onClick={saveButtonProps.onClick} disabled={saveButtonProps.disabled}>
-                {translate("buttons.save", "Save")}
-              </Button>
-            </div>
           </form>
+          <div className="mt-4 flex items-center justify-end gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/admin/users">
+                {translate("panel.items.importCancel", "Cancel")}
+              </Link>
+            </Button>
+            <Button onClick={saveButtonProps.onClick} disabled={saveButtonProps.disabled}>
+              {translate("buttons.save", "Save")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

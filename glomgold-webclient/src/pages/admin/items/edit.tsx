@@ -24,7 +24,8 @@ export const ItemEdit = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageActions actions={
+      <PageActions
+        actions={
           <Button variant="outline" asChild>
             <Link to="/admin/items">Back</Link>
           </Button>
@@ -42,12 +43,17 @@ export const ItemEdit = () => {
               watch={watch}
               errors={errors}
             />
-            <div>
-              <Button onClick={saveButtonProps.onClick} disabled={saveButtonProps.disabled}>
-                {translate("buttons.save", "Save")}
-              </Button>
-            </div>
           </form>
+          <div className="mt-4 flex items-center justify-end gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/admin/items">
+                {translate("panel.items.importCancel", "Cancel")}
+              </Link>
+            </Button>
+            <Button onClick={saveButtonProps.onClick} disabled={saveButtonProps.disabled}>
+              {translate("buttons.save", "Save")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -6,6 +6,7 @@ import { Pencil, Plus, Trash } from "lucide-react";
 import { CategoryBadge } from "@/components/common/CategoryBadge";
 import { CategoryDeleteDialog } from "@/components/common/CategoryDeleteDialog";
 import { ConfirmDeleteButton } from "@/components/common/ConfirmDeleteButton";
+import { PageActions } from "@/components/common/PageActions";
 import { SelectInput, TextInput } from "@/components/common/form-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -152,13 +153,15 @@ export const CategoriesPanel = () => {
 
   return (
     <div className="flex flex-col gap-6" data-cy="categories-panel">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-end">
+      <PageActions
+        actions={
           <Button data-cy="new-category" onClick={openCategoryCreate}>
             <Plus className="size-4" />
             {translate("panel.category.new", "New Category")}
           </Button>
-        </CardHeader>
+        }
+      />
+      <Card>
         <CardContent>
           {categoryQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">Loading...</p>

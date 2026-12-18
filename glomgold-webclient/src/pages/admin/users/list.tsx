@@ -45,10 +45,11 @@ export const UserList = () => {
   const table = useTable<IUser>({
     refineCoreProps: { resource: "users", syncWithLocation: true },
     columns,
+    initialState: { columnPinning: { right: ["actions"] } },
   });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageActions actions={<CreateButton />} />
       <DataTable table={table} />
     </div>
