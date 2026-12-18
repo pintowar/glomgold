@@ -1,0 +1,59 @@
+name: Setup Glomgold build context
+description: >
+  Shared execution context for all CI jobs: GraalVM CE JDK, Gradle wrapper
+  validation, and the Gradle setup with its dependency cache. Every Gradle
+  invocation in the job publishes a Build Scan to scans.gradle.com (tags/links
+  can still be added with -Dscan.* properties). The repository must already be
+  checked out by the calling job (a local action cannot check out the repo that
+  contains it).
+
+inputs:
+  java-version:
+    description: JDK version to install
+    default: '25'
+  java-distro:
+    description: JDK distribution to install
+    default: 'graalvm-community'
+  node-cache:
+    description: >
+      Restore the npm and gradle-node caches. Enable only for jobs that build
+      or test the client; the repository must be checked out (the cache keys
+      hash files from the workspace).
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Validate Gradle wrapper
+      uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+    - name: Setup GraalVM CE
+      uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+      with:
+        java-version: ${{ inputs.java-version }}
+        distribution: ${{ inputs.java-distro }}
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        build-scan-publish: true
+        build-scan-terms-of-use-url: https://gradle.com/terms-of-service
+        build-scan-terms-of-use-agree: 'yes'
+
+    - name: Cache npm packages
+      if: inputs.node-cache == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/.npm
+        key: ${{ runner.os }}-npm-${{ hashFiles('glomgold-webclient/package-lock.json') }}
+        restore-keys: |
+          ${{ runner.os }}-npm-
+
+    - name: Cache Node.js toolchain (gradle-node)
+      if: inputs.node-cache == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: glomgold-webclient/.gradle/nodejs
+        key: ${{ runner.os }}-node-${{ hashFiles('glomgold-webclient/build.gradle.kts', 'glomgold-webclient/package-lock.json') }}
+        restore-keys: |
+          ${{ runner.os }}-node-
