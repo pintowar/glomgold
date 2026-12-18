@@ -1,3 +1,4 @@
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
@@ -77,6 +78,14 @@ application {
 
 val useNative = project.hasProperty("native")
 
+// Single source of truth for the Kover report locations (also consumed by Sonar).
+val koverXmlReport = layout.buildDirectory.file("reports/kover/report.xml")
+val koverHtmlReport = layout.buildDirectory.dir("reports/kover/html")
+
+// Coverage floors enforced by koverVerify (part of `check`, so it gates the Docker publish).
+val minLineCoverage = 80
+val minBranchCoverage = 55
+
 tasks.test {
     jvmArgs = defaultJvmArgs.filterNot { it.contains("micronaut.environments") }
     useJUnitPlatform()
@@ -86,10 +95,18 @@ kover {
     reports {
         total {
             xml {
-                xmlFile.set(layout.buildDirectory.file("reports/kover/report.xml"))
+                xmlFile.set(koverXmlReport)
             }
             html {
-                htmlDir.set(layout.buildDirectory.dir("reports/kover/html"))
+                htmlDir.set(koverHtmlReport)
+            }
+            verify {
+                rule("Line coverage") {
+                    minBound(minLineCoverage)
+                }
+                rule("Branch coverage") {
+                    minBound(minBranchCoverage, CoverageUnit.BRANCH)
+                }
             }
         }
     }
@@ -160,7 +177,7 @@ tasks {
     }
 
     register("coverageReport") {
-        dependsOn("koverXmlReport", "koverHtmlReport")
+        dependsOn("koverXmlReport", "koverHtmlReport", "koverVerify")
         if (useNative) {
             dependsOn("nativeTest")
         }
@@ -234,11 +251,7 @@ ktlint {
 
 sonarqube {
     properties {
-        val koverReportPath =
-            layout.buildDirectory
-                .file("reports/kover/report.xml")
-                .get()
-                .asFile.absolutePath
+        val koverReportPath = koverXmlReport.get().asFile.absolutePath
         property("sonar.sources", "src/main/kotlin")
         property("sonar.tests", "src/test/kotlin")
         property("sonar.exclusions", "src/**/Application.kt,src/**/SeedInitializer.kt")
