@@ -4,7 +4,7 @@ import { useCreate, useDelete, useList, useTranslate, useUpdate } from "@refined
 import { Pencil, Plus, Trash } from "lucide-react";
 
 import { ConfirmDeleteButton } from "@/components/common/ConfirmDeleteButton";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageActions } from "@/components/common/PageActions";
 import { SelectInput, TextInput } from "@/components/common/form-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -86,9 +86,7 @@ export const AccountsPanel = () => {
 
   return (
     <div className="flex flex-col gap-6" data-cy="accounts-panel">
-      <PageHeader
-        title={translate("panel.account.pageTitle", "Accounts")}
-        actions={
+      <PageActions actions={
           <Button data-cy="new-account" onClick={openCreate}>
             <Plus className="size-4" />
             {translate("panel.account.new", "New Account")}

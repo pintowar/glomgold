@@ -1,14 +1,19 @@
 "use client";
 
 import React from "react";
-import { type BaseKey, useDeleteButton } from "@refinedev/core";
+import { type BaseKey, useDeleteButton, useTranslate } from "@refinedev/core";
 import { Loader2, Trash } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 type DeleteButtonProps = {
   /**
@@ -39,14 +44,13 @@ export const DeleteButton = React.forwardRef<
   React.ComponentRef<typeof Button>,
   DeleteButtonProps
 >(({ resource, recordItemId, accessControl, meta, children, ...rest }, ref) => {
+  const translate = useTranslate();
   const {
     hidden,
     disabled,
     loading,
     onConfirm,
     confirmTitle: defaultConfirmTitle,
-    confirmOkLabel: defaultConfirmOkLabel,
-    cancelLabel: defaultCancelLabel,
   } = useDeleteButton({
     resource,
     id: recordItemId,
@@ -60,13 +64,9 @@ export const DeleteButton = React.forwardRef<
 
   if (isHidden) return null;
 
-  const confirmCancelText = defaultCancelLabel;
-  const confirmOkText = defaultConfirmOkLabel;
-  const confirmTitle = defaultConfirmTitle;
-
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
         <span>
           <Button
             variant="destructive"
@@ -82,31 +82,28 @@ export const DeleteButton = React.forwardRef<
             )}
           </Button>
         </span>
-      </PopoverTrigger>
-      <PopoverContent className="w-auto" align="start">
-        <div className="flex flex-col gap-2">
-          <p className="text-sm">{confirmTitle}</p>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
-              {confirmCancelText}
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={loading}
-              onClick={() => {
-                if (typeof onConfirm === "function") {
-                  onConfirm();
-                }
-                setOpen(false);
-              }}
-            >
-              {confirmOkText}
-            </Button>
-          </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{defaultConfirmTitle}</AlertDialogTitle>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{translate("panel.items.importCancel", "Cancel")}</AlertDialogCancel>
+          <AlertDialogAction
+            className={buttonVariants({ variant: "destructive" })}
+            disabled={loading}
+            onClick={() => {
+              if (typeof onConfirm === "function") {
+                onConfirm();
+              }
+              setOpen(false);
+            }}
+          >
+            {translate("buttons.delete", "Delete")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 });
 

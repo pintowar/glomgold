@@ -36,7 +36,7 @@ test.describe("Panel categories", () => {
     await rowByText(page, editedName).locator('[data-cy="remove-category"]').click();
     const removeDialog = page.getByRole("dialog").filter({ hasText: "Remover categoria" });
     await expect(removeDialog).toBeVisible();
-    await removeDialog.getByRole("button", { name: /Salvar|Save/ }).click();
+    await removeDialog.getByRole("button", { name: /Remover|Delete/ }).click();
     await expectToast(page, "Categoria removida.");
     await expect(removeDialog).toBeHidden();
     await expect(rowByText(page, editedName)).toHaveCount(0);

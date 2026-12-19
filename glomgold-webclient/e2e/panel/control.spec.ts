@@ -161,6 +161,7 @@ test.describe("Panel control", () => {
       await expectToast(page, "Item removido.");
 
       await expect(rowByDescription(page, description)).toHaveCount(0);
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
     });
 
     test("replicates the selected items to the next month", async ({ page }) => {

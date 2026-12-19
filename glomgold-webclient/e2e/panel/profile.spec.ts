@@ -69,7 +69,7 @@ test.describe("Panel profile", () => {
 
       await loginViaUi(page, "donald", originalPassword);
       await page.waitForURL(/#\/panel/);
-      await expect(page.getByRole("link", { name: "Painel" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Livro Mensal" })).toBeVisible();
     } finally {
       if (currentPassword !== originalPassword) {
         try {

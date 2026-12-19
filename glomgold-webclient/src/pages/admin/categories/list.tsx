@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageActions } from "@/components/common/PageActions";
 import { CreateButton } from "@/components/refine-ui/buttons/create";
 import { CategoryBadge } from "@/components/common/CategoryBadge";
 import { SelectInput, TextInput } from "@/components/common/form-fields";
@@ -14,7 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useCategories } from "@/hooks/useCategories";
 import { useUserSelect } from "@/hooks/useUserSelect";
 import type { ICategory, IUser } from "@/interfaces";
-import {ResourceActions} from "@/components/common/ResourceActions.tsx";
+import { ResourceActions } from "@/components/common/ResourceActions";
 
 const ALL = { pagination: { pageSize: 1000 } };
 
@@ -79,6 +79,7 @@ export const CategoryList = () => {
   const table = useTable<ICategory>({
     refineCoreProps: { resource: "categories", syncWithLocation: true },
     columns,
+    initialState: { columnPinning: { right: ["actions"] } },
   });
 
   const onSearch = ({ name, groupId, userId }: FilterValues) =>
@@ -89,9 +90,9 @@ export const CategoryList = () => {
     ]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title={translate("categories.categories", "Categories")} actions={<CreateButton />} />
-      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+    <div className="flex min-w-0 flex-col gap-4">
+      <PageActions actions={<CreateButton />} />
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card>
           <CardContent>
             <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSearch)}>

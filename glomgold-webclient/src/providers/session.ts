@@ -1,4 +1,9 @@
 import { SESSION_KEY } from "../constants";
+import {
+  clearLegacyUserPreferences,
+  clearStoredUserPreferences,
+  notifySessionChanged,
+} from "../utils/userPreferences";
 
 /**
  * Non-sensitive session metadata mirrored from `GET /api/auth/me`.
@@ -35,11 +40,15 @@ export class LocalStorage {
   }
 
   public setSession(user: SessionUser): void {
+    clearLegacyUserPreferences();
     this.storage.setItem(SESSION_KEY, JSON.stringify(user));
+    notifySessionChanged();
   }
 
   public clearSession(): void {
+    clearStoredUserPreferences();
     this.storage.removeItem(SESSION_KEY);
+    notifySessionChanged();
   }
 
   public getSession(): SessionUser | null {

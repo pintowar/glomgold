@@ -3,12 +3,12 @@ import { expect, type Page } from "@playwright/test";
 const SESSION_KEY = "glomgold-session";
 
 /** Real seed credentials used by the `dev` environment seed. */
-export const CREDENTIALS = {
+const CREDENTIALS = {
   admin: { username: "admin", password: "admin", name: "Administrator" },
   common: { username: "donald", password: "123123", name: "Donald Duck" },
 } as const;
 
-export type UserKind = keyof typeof CREDENTIALS;
+type UserKind = keyof typeof CREDENTIALS;
 
 /** Unique per-run suffix so repeated runs never collide on created records. */
 export const uniqueSuffix = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -30,12 +30,15 @@ export const signedIn = async (page: Page, user: UserKind = "admin") => {
   await loginViaUi(page, username, password);
   await page.waitForURL(user === "admin" ? /#\/admin\/dashboard/ : /#\/panel/);
   // Wait for the locale-synced shell so translated labels/toasts are stable.
-  await expect(page.getByRole("link", { name: user === "admin" ? "Dashboard" : "Painel" })).toBeVisible();
+  await expect(page.getByRole("link", { name: user === "admin" ? "Dashboard" : "Livro Mensal" })).toBeVisible();
 };
 
-/** Logs out through the header user menu and waits for the login redirect. */
+/** Logs out through the sidebar user menu and waits for the login redirect. */
 export const logoutViaUi = async (page: Page, user: UserKind = "common") => {
-  await page.locator("header").getByRole("button", { name: CREDENTIALS[user].name }).click();
+  await page
+    .locator('[data-slot="sidebar-footer"]')
+    .getByRole("button", { name: new RegExp(CREDENTIALS[user].name) })
+    .click();
   await page.getByRole("menuitem", { name: /Sair|Logout/ }).click();
   await page.waitForURL(/#\/login/);
 };
@@ -43,18 +46,12 @@ export const logoutViaUi = async (page: Page, user: UserKind = "common") => {
 export const storedSession = (page: Page) =>
   page.evaluate((key) => window.localStorage.getItem(key), SESSION_KEY);
 
-/** HashRouter keeps the query string inside the hash (`/#/panel?period=...`). */
-export const hashParams = (page: Page) => {
-  const hash = page.url().split("#")[1] ?? "";
-  const q = hash.indexOf("?");
-  return new URLSearchParams(q === -1 ? "" : hash.slice(q + 1));
-};
-
-export const toast = (page: Page) => page.locator("[data-sonner-toast]").last();
-
 /** Waits for the confirm dialog/popover action. */
 export const confirmAlertDialog = async (page: Page) => {
-  await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /^(Continue|Delete|Remover)$/ })
+    .click();
 };
 
 export const expectToast = async (page: Page, text?: string | RegExp) => {

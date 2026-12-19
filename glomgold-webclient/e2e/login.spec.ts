@@ -11,7 +11,7 @@ test.describe("Login", () => {
     await loginViaUi(page, "donald", "123123");
 
     await expect(page).toHaveURL(/#\/panel$/);
-    await expect(page.getByRole("link", { name: "Painel" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Livro Mensal" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Relatório Anual" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Relatório Geral" })).toBeVisible();
 

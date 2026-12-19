@@ -29,7 +29,7 @@ test.describe("Route guards", () => {
     await gotoHash(page, "/panel");
 
     await expect(page).toHaveURL(/#\/panel$/);
-    await expect(page.getByRole("link", { name: "Painel" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Livro Mensal" })).toBeVisible();
 
     await gotoHash(page, "/monthly-items");
     await expect(page).toHaveURL(/#\/monthly-items$/);

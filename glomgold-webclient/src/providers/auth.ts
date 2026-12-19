@@ -36,12 +36,14 @@ export const authProvider: AuthProvider = {
         redirectTo: (data.roles ?? []).includes("ROLE_ADMIN") ? "/admin" : "/panel",
       };
     } catch {
+      const lang = getStoredLang();
+      removeSessionQueries();
       storage.clearSession();
       return {
         success: false,
         error: {
           name: "LoginError",
-          message: translateKey(getStoredLang(), "pages.login.invalidCredentials"),
+          message: translateKey(lang, "pages.login.invalidCredentials"),
         },
       };
     }
@@ -82,6 +84,7 @@ export const authProvider: AuthProvider = {
   onError: async (error) => {
     if (getErrorStatus(error) === 401 && storage.isLoggedIn()) {
       const hash = typeof window !== "undefined" ? window.location.hash : "";
+      removeSessionQueries();
       storage.clearSession();
       return {
         logout: true,
