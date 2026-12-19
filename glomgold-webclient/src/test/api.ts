@@ -6,7 +6,7 @@ export interface ApiReply {
   headers?: Record<string, string>;
 }
 
-export interface ApiRequestContext {
+interface ApiRequestContext {
   request: Request;
   url: URL;
   method: string;

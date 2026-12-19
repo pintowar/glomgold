@@ -169,7 +169,7 @@ export const ImportItemsModal = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, file, separator, dateFormat, hasHeader, mapping.description, mapping.value, mapping.itemType, mapping.date]);
+  }, [open, file, accountId, separator, dateFormat, hasHeader, mapping.description, mapping.value, mapping.itemType, mapping.date]);
 
   const mappingOptions = useMemo(() => {
     const headers = preview?.headers ?? [];

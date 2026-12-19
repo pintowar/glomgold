@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TextInput } from "@/components/common/form-fields";
 
-export interface ILoginForm {
+interface ILoginForm {
   username: string;
   password: string;
 }

@@ -77,7 +77,7 @@ describe("translations and i18n provider", () => {
 
     expect(provider.getLocale()).toBe("en");
     expect(provider.translate("buttons.save", "Save")).toBe("Save");
-    expect(provider.translate("buttons.save", undefined, "Fallback")).toBe("Fallback");
+    expect(provider.translate("missing.key", undefined, "Fallback")).toBe("Fallback");
     expect(provider.translate("buttons.edit", undefined, "Fallback")).toBe("Edit");
 
     await provider.changeLocale("pt-BR");

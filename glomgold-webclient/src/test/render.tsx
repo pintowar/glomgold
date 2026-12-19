@@ -13,7 +13,7 @@ import type { SessionUser } from "@/providers/session";
 import { SESSION_KEY } from "@/constants";
 import { mockApi, type ApiRoute } from "./api";
 
-export interface RenderWithProvidersOptions extends Omit<RenderOptions, "wrapper"> {
+interface RenderWithProvidersOptions extends Omit<RenderOptions, "wrapper"> {
   api?: ApiRoute[];
   locale?: SupportedLang;
   /** Hash route, e.g. `/panel?period=2024-01`. */

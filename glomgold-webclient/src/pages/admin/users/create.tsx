@@ -1,15 +1,11 @@
 import { useForm } from "@refinedev/react-hook-form";
-import { useTranslate, type HttpError } from "@refinedev/core";
-import { Link } from "react-router";
+import type { HttpError } from "@refinedev/core";
 
+import { AdminFormPage } from "@/components/admin/AdminFormPage";
 import { UserFormFields } from "@/components/admin/UserFormFields";
-import { PageActions } from "@/components/common/PageActions";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import type { IUser } from "@/interfaces";
 
 export const UserCreate = () => {
-  const translate = useTranslate();
   const {
     register,
     control,
@@ -22,31 +18,8 @@ export const UserCreate = () => {
   });
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageActions
-        actions={
-          <Button variant="outline" asChild>
-            <Link to="/admin/users">Back</Link>
-          </Button>
-        }
-      />
-      <Card>
-        <CardContent>
-          <form className="flex max-w-xl flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
-            <UserFormFields register={register} control={control} errors={errors} />
-          </form>
-          <div className="mt-4 flex items-center justify-end gap-2">
-            <Button variant="outline" asChild>
-              <Link to="/admin/users">
-                {translate("panel.items.importCancel", "Cancel")}
-              </Link>
-            </Button>
-            <Button onClick={saveButtonProps.onClick} disabled={saveButtonProps.disabled}>
-              {translate("buttons.save", "Save")}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <AdminFormPage backTo="/admin/users" saveButtonProps={saveButtonProps}>
+      <UserFormFields register={register} control={control} errors={errors} />
+    </AdminFormPage>
   );
 };

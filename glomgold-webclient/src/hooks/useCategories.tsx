@@ -30,7 +30,13 @@ const useCategoryData = (categoryResource: string, groupResource: string, userId
 
     const byGroup = new Map<number | null, ICategory[]>();
     visible.forEach((c) => {
-      byGroup.set(c.groupId ?? null, [...(byGroup.get(c.groupId ?? null) ?? []), c]);
+      const groupId = c.groupId ?? null;
+      const bucket = byGroup.get(groupId);
+      if (bucket) {
+        bucket.push(c);
+      } else {
+        byGroup.set(groupId, [c]);
+      }
     });
     return [
       ...groups

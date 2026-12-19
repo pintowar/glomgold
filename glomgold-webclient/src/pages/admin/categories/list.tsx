@@ -14,7 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useCategories } from "@/hooks/useCategories";
 import { useUserSelect } from "@/hooks/useUserSelect";
 import type { ICategory, IUser } from "@/interfaces";
-import {ResourceActions} from "@/components/common/ResourceActions.tsx";
+import { ResourceActions } from "@/components/common/ResourceActions";
 
 const ALL = { pagination: { pageSize: 1000 } };
 
