@@ -1,4 +1,4 @@
-package io.github.pintowar.glomgold.controller
+package io.github.pintowar.glomgold.controller.admin
 
 import io.github.pintowar.glomgold.dto.RefinePaginateQuery
 import io.github.pintowar.glomgold.repo.EntityRepository

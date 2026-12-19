@@ -1,4 +1,4 @@
-package io.github.pintowar.glomgold.controller
+package io.github.pintowar.glomgold.controller.panel
 
 import io.github.pintowar.glomgold.dto.BalancePercent
 import io.github.pintowar.glomgold.dto.BalanceSummary
@@ -62,359 +62,359 @@ class PanelControllerTest(
     private val panelClient: PanelClient
 ) : DescribeSpec({
 
-        val users = HashMap<String, User>()
-        val accounts = HashMap<String, Account>()
+    val users = HashMap<String, User>()
+    val accounts = HashMap<String, Account>()
 
-        beforeSpec {
-            itemRepo.deleteAll()
-            categoryRepo.deleteAll()
-            groupRepo.deleteAll()
-            accountRepo.deleteAll()
-            userRepo.deleteAll()
-            val userList =
-                listOf("admin", "donald")
-                    .associateWith { userRepo.save(fakeUsers().getValue(it)) }
-            users.putAll(userList)
-            userList.forEach { (username, user) ->
-                accounts[username] = accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, user.id!!))
-            }
+    beforeSpec {
+        itemRepo.deleteAll()
+        categoryRepo.deleteAll()
+        groupRepo.deleteAll()
+        accountRepo.deleteAll()
+        userRepo.deleteAll()
+        val userList =
+            listOf("admin", "donald")
+                .associateWith { userRepo.save(fakeUsers().getValue(it)) }
+        users.putAll(userList)
+        userList.forEach { (username, user) ->
+            accounts[username] = accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, user.id!!))
+        }
+    }
+
+    beforeContainer { itemRepo.deleteAll() }
+
+    describe("panel operations - show panel") {
+        val testUsername = "admin"
+        val userId = users.getValue(testUsername).id!!
+        val accountId = accounts.getValue(testUsername).id!!
+        val token = authCookie(authClient, testUsername)
+        val totalItems = 10
+        val actualPeriod = YearMonth.now()
+        val periodFmt = DateTimeFormatter.ofPattern("yyyy-MM")
+
+        fakeItems(userId, accountId, totalItems / 2)
+            .mapIndexed { idx, item ->
+                item.apply {
+                    value = BigDecimal(if (idx % 2 == 0) 500 else 300)
+                    period = actualPeriod.toPeriod()
+                    itemType = if (idx % 2 == 0) ItemType.EXPENSE else ItemType.INCOME
+                }
+            }.let { items -> itemRepo.saveAll(items + items).collect() }
+
+        it("show empty panel (past search)") {
+            val result = panelClient.panel(token, "2020-01")
+
+            result.body
+                .get()
+                .items.size shouldBe 0
+            result.body
+                .get()
+                .stats.size shouldBe 0
+            result.body.get().period shouldBe YearMonth.of(2020, 1)
+            result.body.get().total shouldBe BalanceSummary()
+            result.body.get().diff shouldBe BalancePercent()
         }
 
-        beforeContainer { itemRepo.deleteAll() }
+        it("show panel") {
+            val result = panelClient.panel(token, actualPeriod.format(periodFmt))
 
-        describe("panel operations - show panel") {
-            val testUsername = "admin"
-            val userId = users.getValue(testUsername).id!!
-            val accountId = accounts.getValue(testUsername).id!!
-            val token = authCookie(authClient, testUsername)
-            val totalItems = 10
-            val actualPeriod = YearMonth.now()
-            val periodFmt = DateTimeFormatter.ofPattern("yyyy-MM")
+            result.body
+                .get()
+                .items.size shouldBe totalItems
+            result.body
+                .get()
+                .stats.size shouldBe (totalItems / 2)
+            result.body.get().period shouldBe actualPeriod
+            result.body.get().total shouldBe BalanceSummary(BigDecimal(3000), BigDecimal(1200))
+            result.body.get().diff shouldBe BalancePercent()
+        }
+    }
 
-            fakeItems(userId, accountId, totalItems / 2)
-                .mapIndexed { idx, item ->
-                    item.apply {
-                        value = BigDecimal(if (idx % 2 == 0) 500 else 300)
-                        period = actualPeriod.toPeriod()
-                        itemType = if (idx % 2 == 0) ItemType.EXPENSE else ItemType.INCOME
-                    }
-                }.let { items -> itemRepo.saveAll(items + items).collect() }
+    describe("panel operations - edit panel") {
+        val testUsername = "admin"
+        val userId = users.getValue(testUsername).id!!
+        val accountId = accounts.getValue(testUsername).id!!
+        val token = authCookie(authClient, testUsername)
+        val actualPeriod = YearMonth.now()
 
-            it("show empty panel (past search)") {
-                val result = panelClient.panel(token, "2020-01")
+        afterEach { itemRepo.deleteAll() }
 
-                result.body
-                    .get()
-                    .items.size shouldBe 0
-                result.body
-                    .get()
-                    .stats.size shouldBe 0
-                result.body.get().period shouldBe YearMonth.of(2020, 1)
-                result.body.get().total shouldBe BalanceSummary()
-                result.body.get().diff shouldBe BalancePercent()
-            }
+        it("adding item") {
+            val desc = "Some Item"
+            val addedItem = ItemBody(actualPeriod, desc, BigDecimal("9.99"), ItemType.EXPENSE, accountId)
+            val result = panelClient.addItem(token, addedItem)
 
-            it("show panel") {
-                val result = panelClient.panel(token, actualPeriod.format(periodFmt))
+            result.status shouldBe HttpStatus.OK
 
-                result.body
-                    .get()
-                    .items.size shouldBe totalItems
-                result.body
-                    .get()
-                    .stats.size shouldBe (totalItems / 2)
-                result.body.get().period shouldBe actualPeriod
-                result.body.get().total shouldBe BalanceSummary(BigDecimal(3000), BigDecimal(1200))
-                result.body.get().diff shouldBe BalancePercent()
-            }
+            val item =
+                itemRepo.findOne { root, cb ->
+                    cb.equal(root.get<String>("description"), desc)
+                }
+
+            item?.period shouldBe actualPeriod.toPeriod()
+            item?.value shouldBe BigDecimal("9.99")
         }
 
-        describe("panel operations - edit panel") {
-            val testUsername = "admin"
-            val userId = users.getValue(testUsername).id!!
-            val accountId = accounts.getValue(testUsername).id!!
-            val token = authCookie(authClient, testUsername)
-            val actualPeriod = YearMonth.now()
-
-            afterEach { itemRepo.deleteAll() }
-
-            it("adding item") {
-                val desc = "Some Item"
-                val addedItem = ItemBody(actualPeriod, desc, BigDecimal("9.99"), ItemType.EXPENSE, accountId)
-                val result = panelClient.addItem(token, addedItem)
-
-                result.status shouldBe HttpStatus.OK
-
-                val item =
-                    itemRepo.findOne { root, cb ->
-                        cb.equal(root.get<String>("description"), desc)
-                    }
-
-                item?.period shouldBe actualPeriod.toPeriod()
-                item?.value shouldBe BigDecimal("9.99")
-            }
-
-            it("edit item") {
-                val newDesc = "Other description"
-                val item =
-                    itemRepo.save(
-                        Item(
-                            "Some Item",
-                            BigDecimal("9.99"),
-                            ItemType.EXPENSE,
-                            actualPeriod.toPeriod(),
-                            userId,
-                            accountId
-                        )
+        it("edit item") {
+            val newDesc = "Other description"
+            val item =
+                itemRepo.save(
+                    Item(
+                        "Some Item",
+                        BigDecimal("9.99"),
+                        ItemType.EXPENSE,
+                        actualPeriod.toPeriod(),
+                        userId,
+                        accountId
                     )
-                val editedItem = ItemBody(actualPeriod, newDesc, BigDecimal("19.99"), ItemType.EXPENSE, accountId)
-                val result = panelClient.editItem(token, item.id!!, editedItem)
+                )
+            val editedItem = ItemBody(actualPeriod, newDesc, BigDecimal("19.99"), ItemType.EXPENSE, accountId)
+            val result = panelClient.editItem(token, item.id!!, editedItem)
 
-                result.status shouldBe HttpStatus.OK
+            result.status shouldBe HttpStatus.OK
 
-                val foundItem =
-                    itemRepo.findOne { root, cb ->
-                        cb.equal(root.get<String>("description"), newDesc)
-                    }
+            val foundItem =
+                itemRepo.findOne { root, cb ->
+                    cb.equal(root.get<String>("description"), newDesc)
+                }
 
-                foundItem?.period shouldBe actualPeriod.toPeriod()
-                foundItem?.value shouldBe BigDecimal("19.99")
-            }
-
-            it("invalid edit item") {
-                val item =
-                    itemRepo.save(
-                        Item(
-                            "Some Item",
-                            BigDecimal("9.99"),
-                            ItemType.EXPENSE,
-                            actualPeriod.toPeriod(),
-                            userId,
-                            accountId
-                        )
-                    )
-                val editedItem =
-                    ItemBody(actualPeriod, "Other description", BigDecimal("19.99"), ItemType.EXPENSE, accountId)
-                val result = panelClient.editItem(token, item.id!! + 1, editedItem) // non existent id
-
-                result.status shouldBe HttpStatus.NOT_FOUND
-            }
-
-            it("remove item") {
-                val item =
-                    itemRepo.save(
-                        Item(
-                            "Some Item",
-                            BigDecimal("9.99"),
-                            ItemType.EXPENSE,
-                            actualPeriod.toPeriod(),
-                            userId,
-                            accountId
-                        )
-                    )
-                val result = panelClient.removeItem(token, item.id!!)
-
-                result.status shouldBe HttpStatus.OK
-
-                itemRepo.findById(item.id!!) shouldBe null
-            }
-
-            it("invalid remove item") {
-                val item =
-                    itemRepo.save(
-                        Item(
-                            "Some Item",
-                            BigDecimal("9.99"),
-                            ItemType.EXPENSE,
-                            actualPeriod.toPeriod(),
-                            userId,
-                            accountId
-                        )
-                    )
-                val result = panelClient.removeItem(token, item.id!! + 1) // non existent id
-
-                result.status shouldBe HttpStatus.NOT_FOUND
-            }
-
-            it("copy items to next month") {
-                val totalItems = 5
-                val totalItemsNextMonth = 2
-                val actualItems =
-                    fakeItems(userId, accountId, totalItems).map { item ->
-                        item.apply {
-                            value = BigDecimal(500)
-                            period = actualPeriod.toPeriod()
-                        }
-                    }
-                val nextItems =
-                    actualItems.take(totalItemsNextMonth).map {
-                        it.copy(value = BigDecimal(300), period = actualPeriod.plusMonths(1).toPeriod())
-                    }
-                itemRepo.saveAll(nextItems).collect()
-
-                val result =
-                    panelClient.copyItems(
-                        token,
-                        actualItems.map {
-                            ItemBody(
-                                it.period.toPeriodMonth(),
-                                it.description,
-                                it.value,
-                                ItemType.EXPENSE,
-                                it.accountId
-                            )
-                        }
-                    )
-
-                result.status shouldBe HttpStatus.OK
-
-                val foundItems =
-                    itemRepo
-                        .findAll { root, cb ->
-                            cb.equal(root.get<String>("period"), actualPeriod.plusMonths(1).toPeriod())
-                        }.toList()
-
-                foundItems.size shouldBe (totalItems)
-                foundItems.count { it.value < BigDecimal(400) } shouldBe totalItemsNextMonth
-                foundItems.all { it.userId == userId } shouldBe true
-            }
+            foundItem?.period shouldBe actualPeriod.toPeriod()
+            foundItem?.value shouldBe BigDecimal("19.99")
         }
 
-        describe("panel operations - show report") {
-            val testUsername = "admin"
-            val userId = users.getValue(testUsername).id!!
-            val accountId = accounts.getValue(testUsername).id!!
-            val token = authCookie(authClient, testUsername)
+        it("invalid edit item") {
+            val item =
+                itemRepo.save(
+                    Item(
+                        "Some Item",
+                        BigDecimal("9.99"),
+                        ItemType.EXPENSE,
+                        actualPeriod.toPeriod(),
+                        userId,
+                        accountId
+                    )
+                )
+            val editedItem =
+                ItemBody(actualPeriod, "Other description", BigDecimal("19.99"), ItemType.EXPENSE, accountId)
+            val result = panelClient.editItem(token, item.id!! + 1, editedItem) // non existent id
+
+            result.status shouldBe HttpStatus.NOT_FOUND
+        }
+
+        it("remove item") {
+            val item =
+                itemRepo.save(
+                    Item(
+                        "Some Item",
+                        BigDecimal("9.99"),
+                        ItemType.EXPENSE,
+                        actualPeriod.toPeriod(),
+                        userId,
+                        accountId
+                    )
+                )
+            val result = panelClient.removeItem(token, item.id!!)
+
+            result.status shouldBe HttpStatus.OK
+
+            itemRepo.findById(item.id!!) shouldBe null
+        }
+
+        it("invalid remove item") {
+            val item =
+                itemRepo.save(
+                    Item(
+                        "Some Item",
+                        BigDecimal("9.99"),
+                        ItemType.EXPENSE,
+                        actualPeriod.toPeriod(),
+                        userId,
+                        accountId
+                    )
+                )
+            val result = panelClient.removeItem(token, item.id!! + 1) // non existent id
+
+            result.status shouldBe HttpStatus.NOT_FOUND
+        }
+
+        it("copy items to next month") {
             val totalItems = 5
-            val expectedCols = 12
-            val actualPeriod = YearMonth.now().withMonth(6)
-
-            fakeItems(userId, accountId, totalItems)
-                .mapIndexed { idx, item ->
+            val totalItemsNextMonth = 2
+            val actualItems =
+                fakeItems(userId, accountId, totalItems).map { item ->
                     item.apply {
-                        value = BigDecimal(if (idx % 2 == 0) 500 else 300)
-                        period = actualPeriod.plusMonths(if (idx % 2 == 0) 0 else 1).toPeriod()
-                        itemType = ItemType.INCOME
+                        value = BigDecimal(500)
+                        period = actualPeriod.toPeriod()
                     }
-                }.let { items -> itemRepo.saveAll(items + items).collect() }
+                }
+            val nextItems =
+                actualItems.take(totalItemsNextMonth).map {
+                    it.copy(value = BigDecimal(300), period = actualPeriod.plusMonths(1).toPeriod())
+                }
+            itemRepo.saveAll(nextItems).collect()
 
-            it("show empty report (past search)") {
-                val result = panelClient.report(token, 2020)
-
-                result.body
-                    .get()
-                    .columns.size shouldBe expectedCols
-                result.body.get().rowIndex shouldBe emptyList()
-                result.body.get().data shouldBe emptyList()
-                result.body.get().colSummary shouldBe emptyList()
-                result.body.get().colAverage shouldBe emptyList()
-                result.body
-                    .get()
-                    .rowSummary.size shouldBe expectedCols
-                result.body
-                    .get()
-                    .rowTrend.size shouldBe expectedCols
-                result.body.get().total shouldBe BigDecimal.ZERO
-            }
-
-            it("show report") {
-                val result = panelClient.report(token, actualPeriod.year)
-                val body = result.body.get()
-                val validColsValues = listOf(600, 1000).map { BigDecimal(it) }
-
-                body.columns.size shouldBe expectedCols
-                body.rowIndex.size shouldBe totalItems
-                body.data.size shouldBe totalItems
-                body.data
-                    .flatMap { row -> row }
-                    .filterNotNull()
-                    .all { it in validColsValues } shouldBe true
-                body.colSummary.all { it != null && it in validColsValues } shouldBe true
-                body.colAverage.all { it != null && it in validColsValues } shouldBe true
-                body.rowSummary[5] shouldBe BigDecimal(3000)
-                body.rowSummary[6] shouldBe BigDecimal(1200)
-                body.rowTrend.all { it <= BigDecimal(2100) } shouldBe true
-                body.total shouldBe BigDecimal(4200)
-            }
-        }
-
-        describe("panel operations - profile") {
-            val testUsername = "donald"
-            val token = authCookie(authClient, testUsername)
-
-            it("show profile") {
-                val result = panelClient.profile(token)
-
-                result.status shouldBe HttpStatus.OK
-                result.body.get().name shouldBe "Donald Duck"
-                result.body.get().email shouldBe "donald@glomgold.com"
-            }
-
-            it("update profile") {
-                val dto =
-                    UpdateProfile(
-                        "Donald D.",
-                        "donald@glomgold.com",
-                        Locale.US,
-                        ZoneId.of("UTC")
-                    )
-                val result = panelClient.updateProfile(token, dto)
-
-                result.status shouldBe HttpStatus.OK
-                userRepo.findByUsername(testUsername)?.name shouldBe "Donald D."
-            }
-
-            it("update profile with duplicate email") {
-                val dto =
-                    UpdateProfile(
-                        "Donald Duck",
-                        "admin@glomgold.com",
-                        Locale.US,
-                        ZoneId.of("UTC")
-                    )
-                val ex =
-                    shouldThrow<HttpClientResponseException> {
-                        panelClient.updateProfile(token, dto)
+            val result =
+                panelClient.copyItems(
+                    token,
+                    actualItems.map {
+                        ItemBody(
+                            it.period.toPeriodMonth(),
+                            it.description,
+                            it.value,
+                            ItemType.EXPENSE,
+                            it.accountId
+                        )
                     }
+                )
 
-                ex.status shouldBe HttpStatus.CONFLICT
-            }
+            result.status shouldBe HttpStatus.OK
 
-            it("list locales and timezones") {
-                val locales = panelClient.locales(token)
-                val timezones = panelClient.timezones(token)
+            val foundItems =
+                itemRepo
+                    .findAll { root, cb ->
+                        cb.equal(root.get<String>("period"), actualPeriod.plusMonths(1).toPeriod())
+                    }.toList()
 
-                locales.status shouldBe HttpStatus.OK
-                (locales.body.get().isNotEmpty()) shouldBe true
-                timezones.status shouldBe HttpStatus.OK
-                (timezones.body.get().isNotEmpty()) shouldBe true
-            }
+            foundItems.size shouldBe (totalItems)
+            foundItems.count { it.value < BigDecimal(400) } shouldBe totalItemsNextMonth
+            foundItems.all { it.userId == userId } shouldBe true
+        }
+    }
+
+    describe("panel operations - show report") {
+        val testUsername = "admin"
+        val userId = users.getValue(testUsername).id!!
+        val accountId = accounts.getValue(testUsername).id!!
+        val token = authCookie(authClient, testUsername)
+        val totalItems = 5
+        val expectedCols = 12
+        val actualPeriod = YearMonth.now().withMonth(6)
+
+        fakeItems(userId, accountId, totalItems)
+            .mapIndexed { idx, item ->
+                item.apply {
+                    value = BigDecimal(if (idx % 2 == 0) 500 else 300)
+                    period = actualPeriod.plusMonths(if (idx % 2 == 0) 0 else 1).toPeriod()
+                    itemType = ItemType.INCOME
+                }
+            }.let { items -> itemRepo.saveAll(items + items).collect() }
+
+        it("show empty report (past search)") {
+            val result = panelClient.report(token, 2020)
+
+            result.body
+                .get()
+                .columns.size shouldBe expectedCols
+            result.body.get().rowIndex shouldBe emptyList()
+            result.body.get().data shouldBe emptyList()
+            result.body.get().colSummary shouldBe emptyList()
+            result.body.get().colAverage shouldBe emptyList()
+            result.body
+                .get()
+                .rowSummary.size shouldBe expectedCols
+            result.body
+                .get()
+                .rowTrend.size shouldBe expectedCols
+            result.body.get().total shouldBe BigDecimal.ZERO
         }
 
-        describe("panel operations - categories") {
-            it("returns only the logged user's categories and groups") {
-                val adminId = users.getValue("admin").id!!
-                val donaldId = users.getValue("donald").id!!
-                categoryRepo.save(Category("Admin category", userId = adminId))
-                categoryRepo.save(Category("Donald category", userId = donaldId))
-                groupRepo.save(CategoryGroup("Admin group", userId = adminId))
-                groupRepo.save(CategoryGroup("Donald group", userId = donaldId))
+        it("show report") {
+            val result = panelClient.report(token, actualPeriod.year)
+            val body = result.body.get()
+            val validColsValues = listOf(600, 1000).map { BigDecimal(it) }
 
-                val donaldToken = authCookie(authClient, "donald")
-
-                panelClient
-                    .categories(donaldToken)
-                    .body
-                    .get()
-                    .map { it.name } shouldBe listOf("Donald category")
-                panelClient
-                    .categoryGroups(donaldToken)
-                    .body
-                    .get()
-                    .map { it.name } shouldBe listOf("Donald group")
-            }
+            body.columns.size shouldBe expectedCols
+            body.rowIndex.size shouldBe totalItems
+            body.data.size shouldBe totalItems
+            body.data
+                .flatMap { row -> row }
+                .filterNotNull()
+                .all { it in validColsValues } shouldBe true
+            body.colSummary.all { it != null && it in validColsValues } shouldBe true
+            body.colAverage.all { it != null && it in validColsValues } shouldBe true
+            body.rowSummary[5] shouldBe BigDecimal(3000)
+            body.rowSummary[6] shouldBe BigDecimal(1200)
+            body.rowTrend.all { it <= BigDecimal(2100) } shouldBe true
+            body.total shouldBe BigDecimal(4200)
         }
-    })
+    }
+
+    describe("panel operations - profile") {
+        val testUsername = "donald"
+        val token = authCookie(authClient, testUsername)
+
+        it("show profile") {
+            val result = panelClient.profile(token)
+
+            result.status shouldBe HttpStatus.OK
+            result.body.get().name shouldBe "Donald Duck"
+            result.body.get().email shouldBe "donald@glomgold.com"
+        }
+
+        it("update profile") {
+            val dto =
+                UpdateProfile(
+                    "Donald D.",
+                    "donald@glomgold.com",
+                    Locale.US,
+                    ZoneId.of("UTC")
+                )
+            val result = panelClient.updateProfile(token, dto)
+
+            result.status shouldBe HttpStatus.OK
+            userRepo.findByUsername(testUsername)?.name shouldBe "Donald D."
+        }
+
+        it("update profile with duplicate email") {
+            val dto =
+                UpdateProfile(
+                    "Donald Duck",
+                    "admin@glomgold.com",
+                    Locale.US,
+                    ZoneId.of("UTC")
+                )
+            val ex =
+                shouldThrow<HttpClientResponseException> {
+                    panelClient.updateProfile(token, dto)
+                }
+
+            ex.status shouldBe HttpStatus.CONFLICT
+        }
+
+        it("list locales and timezones") {
+            val locales = panelClient.locales(token)
+            val timezones = panelClient.timezones(token)
+
+            locales.status shouldBe HttpStatus.OK
+            (locales.body.get().isNotEmpty()) shouldBe true
+            timezones.status shouldBe HttpStatus.OK
+            (timezones.body.get().isNotEmpty()) shouldBe true
+        }
+    }
+
+    describe("panel operations - categories") {
+        it("returns only the logged user's categories and groups") {
+            val adminId = users.getValue("admin").id!!
+            val donaldId = users.getValue("donald").id!!
+            categoryRepo.save(Category("Admin category", userId = adminId))
+            categoryRepo.save(Category("Donald category", userId = donaldId))
+            groupRepo.save(CategoryGroup("Admin group", userId = adminId))
+            groupRepo.save(CategoryGroup("Donald group", userId = donaldId))
+
+            val donaldToken = authCookie(authClient, "donald")
+
+            panelClient
+                .categories(donaldToken)
+                .body
+                .get()
+                .map { it.name } shouldBe listOf("Donald category")
+            panelClient
+                .categoryGroups(donaldToken)
+                .body
+                .get()
+                .map { it.name } shouldBe listOf("Donald group")
+        }
+    }
+})
 
 @Client("/api/panel")
 interface PanelClient {

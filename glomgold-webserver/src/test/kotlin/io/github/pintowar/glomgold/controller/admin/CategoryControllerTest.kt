@@ -1,4 +1,4 @@
-package io.github.pintowar.glomgold.controller
+package io.github.pintowar.glomgold.controller.admin
 
 import io.github.pintowar.glomgold.dto.CategoryCommand
 import io.github.pintowar.glomgold.dto.CategoryGroupCommand
@@ -56,165 +56,133 @@ class CategoryControllerTest(
     private val itemClient: ItemClient
 ) : DescribeSpec({
 
-        val users = HashMap<String, User>()
-        var accountId = 0L
+    val users = HashMap<String, User>()
+    var accountId = 0L
 
-        beforeSpec {
-            itemRepo.deleteAll()
-            categoryRepo.deleteAll()
-            groupRepo.deleteAll()
-            accountRepo.deleteAll()
-            userRepo.deleteAll()
-            listOf("admin", "donald")
-                .associateWith { userRepo.save(fakeUsers().getValue(it)) }
-                .forEach { (username, user) -> users[username] = user }
-            accountId =
-                accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, users.getValue("admin").id!!)).id!!
+    beforeSpec {
+        itemRepo.deleteAll()
+        categoryRepo.deleteAll()
+        groupRepo.deleteAll()
+        accountRepo.deleteAll()
+        userRepo.deleteAll()
+        listOf("admin", "donald")
+            .associateWith { userRepo.save(fakeUsers().getValue(it)) }
+            .forEach { (username, user) -> users[username] = user }
+        accountId =
+            accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, users.getValue("admin").id!!)).id!!
+    }
+
+    beforeEach {
+        itemRepo.deleteAll()
+        categoryRepo.deleteAll()
+        groupRepo.deleteAll()
+    }
+
+    fun page() = RefinePaginateQuery(HttpRequest.GET("/api/categories"), 0, 25, "id", "ASC")
+
+    describe("listing") {
+        it("is restricted to admins") {
+            val donaldToken = authCookie(authClient, "donald")
+
+            shouldThrow<HttpClientResponseException> {
+                categoryClient.list(donaldToken, page())
+            }.status shouldBe HttpStatus.FORBIDDEN
         }
 
-        beforeEach {
-            itemRepo.deleteAll()
-            categoryRepo.deleteAll()
-            groupRepo.deleteAll()
+        it("lists every user's categories for an admin") {
+            val adminToken = authCookie(authClient, "admin")
+
+            categoryClient.create(adminToken, CategoryCommand(name = "Housing"))
+            categoryClient
+                .create(adminToken, CategoryCommand(name = "Moradia", userId = users.getValue("donald").id))
+            categoryClient.list(adminToken, page()).body.get() shouldHaveSize 2
+        }
+    }
+
+    describe("crud") {
+        it("creates, reads, updates and deletes a category") {
+            val adminToken = authCookie(authClient, "admin")
+
+            val created =
+                categoryClient.create(adminToken, CategoryCommand(name = "Food", color = "#123456")).body.get()
+            created.name shouldBe "Food"
+            created.color shouldBe "#123456"
+            created.userId shouldBe users.getValue("admin").id
+
+            categoryClient
+                .read(adminToken, created.id!!)
+                .body
+                .get()
+                .name shouldBe "Food"
+            categoryClient
+                .update(adminToken, created.id, CategoryCommand(name = "Comida"))
+                .body
+                .get()
+                .name shouldBe "Comida"
+            categoryClient.delete(adminToken, created.id).status shouldBe HttpStatus.OK
         }
 
-        fun page() = RefinePaginateQuery(HttpRequest.GET("/api/categories"), 0, 25, "id", "ASC")
+        it("is restricted to admins") {
+            val donaldToken = authCookie(authClient, "donald")
 
-        describe("listing") {
-            it("is restricted to admins") {
-                val donaldToken = authCookie(authClient, "donald")
+            shouldThrow<HttpClientResponseException> {
+                categoryClient.create(donaldToken, CategoryCommand(name = "Food"))
+            }.status shouldBe HttpStatus.FORBIDDEN
+        }
 
-                shouldThrow<HttpClientResponseException> {
-                    categoryClient.list(donaldToken, page())
-                }.status shouldBe HttpStatus.FORBIDDEN
-            }
+        it("lets an admin create a category for another user") {
+            val adminToken = authCookie(authClient, "admin")
+            val donaldId = users.getValue("donald").id
 
-            it("lists every user's categories for an admin") {
-                val adminToken = authCookie(authClient, "admin")
-
-                categoryClient.create(adminToken, CategoryCommand(name = "Housing"))
+            val created =
                 categoryClient
-                    .create(adminToken, CategoryCommand(name = "Moradia", userId = users.getValue("donald").id))
-                categoryClient.list(adminToken, page()).body.get() shouldHaveSize 2
-            }
-        }
-
-        describe("crud") {
-            it("creates, reads, updates and deletes a category") {
-                val adminToken = authCookie(authClient, "admin")
-
-                val created =
-                    categoryClient.create(adminToken, CategoryCommand(name = "Food", color = "#123456")).body.get()
-                created.name shouldBe "Food"
-                created.color shouldBe "#123456"
-                created.userId shouldBe users.getValue("admin").id
-
-                categoryClient
-                    .read(adminToken, created.id!!)
+                    .create(adminToken, CategoryCommand(name = "Carteira", userId = donaldId))
                     .body
                     .get()
-                    .name shouldBe "Food"
-                categoryClient
-                    .update(adminToken, created.id, CategoryCommand(name = "Comida"))
-                    .body
-                    .get()
-                    .name shouldBe "Comida"
-                categoryClient.delete(adminToken, created.id).status shouldBe HttpStatus.OK
-            }
 
-            it("is restricted to admins") {
-                val donaldToken = authCookie(authClient, "donald")
-
-                shouldThrow<HttpClientResponseException> {
-                    categoryClient.create(donaldToken, CategoryCommand(name = "Food"))
-                }.status shouldBe HttpStatus.FORBIDDEN
-            }
-
-            it("lets an admin create a category for another user") {
-                val adminToken = authCookie(authClient, "admin")
-                val donaldId = users.getValue("donald").id
-
-                val created =
-                    categoryClient
-                        .create(adminToken, CategoryCommand(name = "Carteira", userId = donaldId))
-                        .body
-                        .get()
-
-                created.userId shouldBe donaldId
-            }
-
-            it("rejects a group owned by another user") {
-                val adminToken = authCookie(authClient, "admin")
-                val adminGroup = groupClient.create(adminToken, CategoryGroupCommand(name = "Admin")).body.get()
-
-                shouldThrow<HttpClientResponseException> {
-                    categoryClient.create(
-                        adminToken,
-                        CategoryCommand(name = "Mine", groupId = adminGroup.id, userId = users.getValue("donald").id)
-                    )
-                }.status shouldBe HttpStatus.BAD_REQUEST
-            }
+            created.userId shouldBe donaldId
         }
 
-        describe("usage and deletion") {
-            it("counts referencing items") {
-                val adminToken = authCookie(authClient, "admin")
-                val donaldId = users.getValue("donald").id!!
-                val category =
-                    categoryClient.create(adminToken, CategoryCommand(name = "Rent", userId = donaldId)).body.get()
-                itemRepo.save(
-                    Item(
-                        "Rent",
-                        BigDecimal.TEN,
-                        ItemType.EXPENSE,
-                        YearMonth.now().toPeriod(),
-                        donaldId,
-                        accountId,
-                        categoryId = category.id
-                    )
+        it("rejects a group owned by another user") {
+            val adminToken = authCookie(authClient, "admin")
+            val adminGroup = groupClient.create(adminToken, CategoryGroupCommand(name = "Admin")).body.get()
+
+            shouldThrow<HttpClientResponseException> {
+                categoryClient.create(
+                    adminToken,
+                    CategoryCommand(name = "Mine", groupId = adminGroup.id, userId = users.getValue("donald").id)
                 )
+            }.status shouldBe HttpStatus.BAD_REQUEST
+        }
+    }
 
-                categoryClient.usage(adminToken, category.id!!).body.get() shouldBe CategoryUsage(category.id, 1)
-            }
+    describe("usage and deletion") {
+        it("counts referencing items") {
+            val adminToken = authCookie(authClient, "admin")
+            val donaldId = users.getValue("donald").id!!
+            val category =
+                categoryClient.create(adminToken, CategoryCommand(name = "Rent", userId = donaldId)).body.get()
+            itemRepo.save(
+                Item(
+                    "Rent",
+                    BigDecimal.TEN,
+                    ItemType.EXPENSE,
+                    YearMonth.now().toPeriod(),
+                    donaldId,
+                    accountId,
+                    categoryId = category.id
+                )
+            )
 
-            it("refuses to delete without a destination and transfers items when given") {
-                val adminToken = authCookie(authClient, "admin")
-                val adminId = users.getValue("admin").id!!
-                val from = categoryClient.create(adminToken, CategoryCommand(name = "Groceries")).body.get()
-                val to = categoryClient.create(adminToken, CategoryCommand(name = "Food")).body.get()
-                val item =
-                    itemRepo.save(
-                        Item(
-                            "Market",
-                            BigDecimal.TEN,
-                            ItemType.EXPENSE,
-                            YearMonth.now().toPeriod(),
-                            adminId,
-                            accountId,
-                            categoryId = from.id
-                        )
-                    )
+            categoryClient.usage(adminToken, category.id!!).body.get() shouldBe CategoryUsage(category.id, 1)
+        }
 
-                shouldThrow<HttpClientResponseException> {
-                    categoryClient.delete(adminToken, from.id!!)
-                }.status shouldBe HttpStatus.CONFLICT
-
-                categoryClient.deleteWithTransfer(adminToken, from.id!!, to.id!!).status shouldBe HttpStatus.OK
-                itemRepo.findById(item.id!!)!!.categoryId shouldBe to.id
-                categoryRepo.findById(from.id!!).shouldBeNull()
-            }
-
-            it("rejects a transfer target owned by another user") {
-                val adminToken = authCookie(authClient, "admin")
-                val adminId = users.getValue("admin").id!!
-                val from = categoryClient.create(adminToken, CategoryCommand(name = "Groceries")).body.get()
-                val donaldCategory =
-                    categoryClient
-                        .create(
-                            adminToken,
-                            CategoryCommand(name = "Moradia", userId = users.getValue("donald").id)
-                        ).body
-                        .get()
+        it("refuses to delete without a destination and transfers items when given") {
+            val adminToken = authCookie(authClient, "admin")
+            val adminId = users.getValue("admin").id!!
+            val from = categoryClient.create(adminToken, CategoryCommand(name = "Groceries")).body.get()
+            val to = categoryClient.create(adminToken, CategoryCommand(name = "Food")).body.get()
+            val item =
                 itemRepo.save(
                     Item(
                         "Market",
@@ -227,50 +195,82 @@ class CategoryControllerTest(
                     )
                 )
 
-                shouldThrow<HttpClientResponseException> {
-                    categoryClient.deleteWithTransfer(adminToken, from.id!!, donaldCategory.id!!)
-                }.status shouldBe HttpStatus.BAD_REQUEST
-                categoryRepo.findById(from.id!!).shouldNotBeNull()
-            }
+            shouldThrow<HttpClientResponseException> {
+                categoryClient.delete(adminToken, from.id!!)
+            }.status shouldBe HttpStatus.CONFLICT
+
+            categoryClient.deleteWithTransfer(adminToken, from.id!!, to.id!!).status shouldBe HttpStatus.OK
+            itemRepo.findById(item.id!!)!!.categoryId shouldBe to.id
+            categoryRepo.findById(from.id!!).shouldBeNull()
         }
 
-        describe("item binding") {
-            it("rejects a category owned by another user") {
-                val adminToken = authCookie(authClient, "admin")
-                val donaldCategory =
-                    categoryClient
-                        .create(
-                            adminToken,
-                            CategoryCommand(name = "Moradia", userId = users.getValue("donald").id)
-                        ).body
-                        .get()
-
-                shouldThrow<HttpClientResponseException> {
-                    itemClient.create(
+        it("rejects a transfer target owned by another user") {
+            val adminToken = authCookie(authClient, "admin")
+            val adminId = users.getValue("admin").id!!
+            val from = categoryClient.create(adminToken, CategoryCommand(name = "Groceries")).body.get()
+            val donaldCategory =
+                categoryClient
+                    .create(
                         adminToken,
-                        ItemCommand(
-                            description = "Stolen",
-                            value = 10.0,
-                            itemType = ItemType.EXPENSE,
-                            year = 2026,
-                            month = 1,
-                            userId = users.getValue("admin").id!!,
-                            accountId = accountId,
-                            categoryId = donaldCategory.id
-                        )
-                    )
-                }.status shouldBe HttpStatus.BAD_REQUEST
-            }
-        }
+                        CategoryCommand(name = "Moradia", userId = users.getValue("donald").id)
+                    ).body
+                    .get()
+            itemRepo.save(
+                Item(
+                    "Market",
+                    BigDecimal.TEN,
+                    ItemType.EXPENSE,
+                    YearMonth.now().toPeriod(),
+                    adminId,
+                    accountId,
+                    categoryId = from.id
+                )
+            )
 
-        describe("security") {
-            it("rejects unauthenticated access") {
-                shouldThrow<HttpClientResponseException> {
-                    categoryClient.list("glomgold-auth=invalid", page())
-                }.status shouldBe HttpStatus.UNAUTHORIZED
-            }
+            shouldThrow<HttpClientResponseException> {
+                categoryClient.deleteWithTransfer(adminToken, from.id!!, donaldCategory.id!!)
+            }.status shouldBe HttpStatus.BAD_REQUEST
+            categoryRepo.findById(from.id!!).shouldNotBeNull()
         }
-    })
+    }
+
+    describe("item binding") {
+        it("rejects a category owned by another user") {
+            val adminToken = authCookie(authClient, "admin")
+            val donaldCategory =
+                categoryClient
+                    .create(
+                        adminToken,
+                        CategoryCommand(name = "Moradia", userId = users.getValue("donald").id)
+                    ).body
+                    .get()
+
+            shouldThrow<HttpClientResponseException> {
+                itemClient.create(
+                    adminToken,
+                    ItemCommand(
+                        description = "Stolen",
+                        value = 10.0,
+                        itemType = ItemType.EXPENSE,
+                        year = 2026,
+                        month = 1,
+                        userId = users.getValue("admin").id!!,
+                        accountId = accountId,
+                        categoryId = donaldCategory.id
+                    )
+                )
+            }.status shouldBe HttpStatus.BAD_REQUEST
+        }
+    }
+
+    describe("security") {
+        it("rejects unauthenticated access") {
+            shouldThrow<HttpClientResponseException> {
+                categoryClient.list("glomgold-auth=invalid", page())
+            }.status shouldBe HttpStatus.UNAUTHORIZED
+        }
+    }
+})
 
 @Client("/api/categories")
 interface CategoryClient {

@@ -1,4 +1,4 @@
-package io.github.pintowar.glomgold.controller
+package io.github.pintowar.glomgold.controller.admin
 
 import io.github.pintowar.glomgold.dto.CategoryGroupCommand
 import io.github.pintowar.glomgold.dto.RefinePaginateQuery
@@ -39,125 +39,125 @@ class CategoryGroupControllerTest(
     private val groupClient: CategoryGroupClient
 ) : DescribeSpec({
 
-        var adminId = 0L
-        var donaldId = 0L
+    var adminId = 0L
+    var donaldId = 0L
 
-        beforeSpec {
-            itemRepo.deleteAll()
-            categoryRepo.deleteAll()
-            groupRepo.deleteAll()
-            adminId = (userRepo.findByUsername("admin") ?: userRepo.save(fakeUsers().getValue("admin"))).id!!
-            donaldId = (userRepo.findByUsername("donald") ?: userRepo.save(fakeUsers().getValue("donald"))).id!!
+    beforeSpec {
+        itemRepo.deleteAll()
+        categoryRepo.deleteAll()
+        groupRepo.deleteAll()
+        adminId = (userRepo.findByUsername("admin") ?: userRepo.save(fakeUsers().getValue("admin"))).id!!
+        donaldId = (userRepo.findByUsername("donald") ?: userRepo.save(fakeUsers().getValue("donald"))).id!!
+    }
+
+    beforeEach {
+        itemRepo.deleteAll()
+        categoryRepo.deleteAll()
+        groupRepo.deleteAll()
+    }
+
+    fun page() = RefinePaginateQuery(HttpRequest.GET("/api/category-groups"), 0, 25, "id", "ASC")
+
+    describe("crud") {
+        it("creates a group owned by the caller when userId is blank") {
+            val adminToken = authCookie(authClient, "admin")
+
+            val created = groupClient.create(adminToken, CategoryGroupCommand(name = "Housing")).body.get()
+
+            created.name shouldBe "Housing"
+            created.userId shouldBe adminId
         }
 
-        beforeEach {
-            itemRepo.deleteAll()
-            categoryRepo.deleteAll()
-            groupRepo.deleteAll()
+        it("lets an admin create a group for another user") {
+            val adminToken = authCookie(authClient, "admin")
+
+            val created =
+                groupClient
+                    .create(adminToken, CategoryGroupCommand(name = "Donald", userId = donaldId))
+                    .body
+                    .get()
+
+            created.userId shouldBe donaldId
         }
 
-        fun page() = RefinePaginateQuery(HttpRequest.GET("/api/category-groups"), 0, 25, "id", "ASC")
+        it("lists groups") {
+            val adminToken = authCookie(authClient, "admin")
+            groupClient.create(adminToken, CategoryGroupCommand(name = "Housing"))
+            groupClient.create(adminToken, CategoryGroupCommand(name = "Food"))
 
-        describe("crud") {
-            it("creates a group owned by the caller when userId is blank") {
-                val adminToken = authCookie(authClient, "admin")
+            groupClient.list(adminToken, page()).body.get() shouldHaveSize 2
+        }
 
-                val created = groupClient.create(adminToken, CategoryGroupCommand(name = "Housing")).body.get()
+        it("updates name, color and position without touching the owner or isSystem") {
+            val adminToken = authCookie(authClient, "admin")
+            val group =
+                groupRepo.save(
+                    CategoryGroup("Housing", color = "#000000", position = 1, isSystem = true, userId = donaldId)
+                )
 
-                created.name shouldBe "Housing"
-                created.userId shouldBe adminId
-            }
+            val updated =
+                groupClient
+                    .update(
+                        adminToken,
+                        group.id!!,
+                        CategoryGroupCommand(name = "  Casa  ", color = "#112233", position = 3)
+                    ).body
+                    .get()
 
-            it("lets an admin create a group for another user") {
-                val adminToken = authCookie(authClient, "admin")
+            updated.name shouldBe "Casa"
+            updated.color shouldBe "#112233"
+            updated.position shouldBe 3
+            updated.userId shouldBe donaldId
+            updated.isSystem shouldBe true
+        }
 
-                val created =
-                    groupClient
-                        .create(adminToken, CategoryGroupCommand(name = "Donald", userId = donaldId))
-                        .body
-                        .get()
+        it("returns not found for an unknown group") {
+            val adminToken = authCookie(authClient, "admin")
 
-                created.userId shouldBe donaldId
-            }
+            groupClient.read(adminToken, 999L).status shouldBe HttpStatus.NOT_FOUND
+        }
+    }
 
-            it("lists groups") {
-                val adminToken = authCookie(authClient, "admin")
-                groupClient.create(adminToken, CategoryGroupCommand(name = "Housing"))
-                groupClient.create(adminToken, CategoryGroupCommand(name = "Food"))
-
-                groupClient.list(adminToken, page()).body.get() shouldHaveSize 2
-            }
-
-            it("updates name, color and position without touching the owner or isSystem") {
-                val adminToken = authCookie(authClient, "admin")
-                val group =
-                    groupRepo.save(
-                        CategoryGroup("Housing", color = "#000000", position = 1, isSystem = true, userId = donaldId)
+    describe("deletion") {
+        it("deletes its categories on delete and keeps their items") {
+            val adminToken = authCookie(authClient, "admin")
+            val group = groupClient.create(adminToken, CategoryGroupCommand(name = "Housing")).body.get()
+            val category = categoryRepo.save(Category("Rent", userId = adminId, groupId = group.id))
+            val account = accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, adminId))
+            val item =
+                itemRepo.save(
+                    Item(
+                        description = "Rent",
+                        value = BigDecimal.TEN,
+                        itemType = ItemType.EXPENSE,
+                        period = YearMonth.now().toPeriod(),
+                        userId = adminId,
+                        accountId = account.id!!,
+                        categoryId = category.id
                     )
+                )
 
-                val updated =
-                    groupClient
-                        .update(
-                            adminToken,
-                            group.id!!,
-                            CategoryGroupCommand(name = "  Casa  ", color = "#112233", position = 3)
-                        ).body
-                        .get()
+            groupClient.delete(adminToken, group.id!!).status shouldBe HttpStatus.OK
 
-                updated.name shouldBe "Casa"
-                updated.color shouldBe "#112233"
-                updated.position shouldBe 3
-                updated.userId shouldBe donaldId
-                updated.isSystem shouldBe true
-            }
+            groupRepo.findById(group.id).shouldBeNull()
+            categoryRepo.findById(category.id!!) shouldBe null
+            itemRepo.findById(item.id!!)!!.categoryId.shouldBeNull()
+        }
+    }
 
-            it("returns not found for an unknown group") {
-                val adminToken = authCookie(authClient, "admin")
+    describe("security") {
+        it("is restricted to admins") {
+            val donaldToken = authCookie(authClient, "donald")
 
-                groupClient.read(adminToken, 999L).status shouldBe HttpStatus.NOT_FOUND
-            }
+            shouldThrow<HttpClientResponseException> {
+                groupClient.list(donaldToken, page())
+            }.status shouldBe HttpStatus.FORBIDDEN
         }
 
-        describe("deletion") {
-            it("deletes its categories on delete and keeps their items") {
-                val adminToken = authCookie(authClient, "admin")
-                val group = groupClient.create(adminToken, CategoryGroupCommand(name = "Housing")).body.get()
-                val category = categoryRepo.save(Category("Rent", userId = adminId, groupId = group.id))
-                val account = accountRepo.save(Account("Checking", "USD", AccountType.CHECKING, adminId))
-                val item =
-                    itemRepo.save(
-                        Item(
-                            description = "Rent",
-                            value = BigDecimal.TEN,
-                            itemType = ItemType.EXPENSE,
-                            period = YearMonth.now().toPeriod(),
-                            userId = adminId,
-                            accountId = account.id!!,
-                            categoryId = category.id
-                        )
-                    )
-
-                groupClient.delete(adminToken, group.id!!).status shouldBe HttpStatus.OK
-
-                groupRepo.findById(group.id).shouldBeNull()
-                categoryRepo.findById(category.id!!) shouldBe null
-                itemRepo.findById(item.id!!)!!.categoryId.shouldBeNull()
-            }
+        it("rejects unauthenticated access") {
+            shouldThrow<HttpClientResponseException> {
+                groupClient.list("glomgold-auth=invalid", page())
+            }.status shouldBe HttpStatus.UNAUTHORIZED
         }
-
-        describe("security") {
-            it("is restricted to admins") {
-                val donaldToken = authCookie(authClient, "donald")
-
-                shouldThrow<HttpClientResponseException> {
-                    groupClient.list(donaldToken, page())
-                }.status shouldBe HttpStatus.FORBIDDEN
-            }
-
-            it("rejects unauthenticated access") {
-                shouldThrow<HttpClientResponseException> {
-                    groupClient.list("glomgold-auth=invalid", page())
-                }.status shouldBe HttpStatus.UNAUTHORIZED
-            }
-        }
-    })
+    }
+})

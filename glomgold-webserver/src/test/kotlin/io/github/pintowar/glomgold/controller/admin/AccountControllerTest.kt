@@ -1,4 +1,4 @@
-package io.github.pintowar.glomgold.controller
+package io.github.pintowar.glomgold.controller.admin
 
 import io.github.pintowar.glomgold.dto.AccountCommand
 import io.github.pintowar.glomgold.dto.ItemCommand
@@ -49,269 +49,269 @@ class AccountControllerTest(
     private val itemClient: ItemClient
 ) : DescribeSpec({
 
-        val users = HashMap<String, User>()
+    val users = HashMap<String, User>()
 
-        beforeSpec {
-            itemRepo.deleteAll()
-            accountRepo.deleteAll()
-            userRepo.deleteAll()
-            listOf("admin", "donald")
-                .associateWith { userRepo.save(fakeUsers().getValue(it)) }
-                .forEach { (username, user) -> users[username] = user }
+    beforeSpec {
+        itemRepo.deleteAll()
+        accountRepo.deleteAll()
+        userRepo.deleteAll()
+        listOf("admin", "donald")
+            .associateWith { userRepo.save(fakeUsers().getValue(it)) }
+            .forEach { (username, user) -> users[username] = user }
+    }
+
+    beforeEach {
+        itemRepo.deleteAll()
+        accountRepo.deleteAll()
+    }
+
+    describe("panel accounts") {
+        val token = authCookie(authClient, "admin")
+        val donaldToken = authCookie(authClient, "donald")
+        val adminId = users.getValue("admin").id!!
+
+        it("creates accounts using the user default currency") {
+            val adminAccount =
+                panelAccountClient.create(token, AccountCommand(name = "Wallet", type = AccountType.CHECKING))
+            adminAccount.status shouldBe HttpStatus.OK
+            adminAccount.body.get().currency shouldBe "USD"
+
+            val donaldAccount =
+                panelAccountClient.create(
+                    donaldToken,
+                    AccountCommand(name = "Carteira", type = AccountType.CHECKING)
+                )
+            donaldAccount.status shouldBe HttpStatus.OK
+            donaldAccount.body.get().currency shouldBe "BRL"
         }
 
-        beforeEach {
-            itemRepo.deleteAll()
-            accountRepo.deleteAll()
-        }
-
-        describe("panel accounts") {
-            val token = authCookie(authClient, "admin")
-            val donaldToken = authCookie(authClient, "donald")
-            val adminId = users.getValue("admin").id!!
-
-            it("creates accounts using the user default currency") {
-                val adminAccount =
-                    panelAccountClient.create(token, AccountCommand(name = "Wallet", type = AccountType.CHECKING))
-                adminAccount.status shouldBe HttpStatus.OK
-                adminAccount.body.get().currency shouldBe "USD"
-
-                val donaldAccount =
-                    panelAccountClient.create(
-                        donaldToken,
-                        AccountCommand(name = "Carteira", type = AccountType.CHECKING)
-                    )
-                donaldAccount.status shouldBe HttpStatus.OK
-                donaldAccount.body.get().currency shouldBe "BRL"
-            }
-
-            it("lists only the user accounts ordered by id") {
-                val first = panelAccountClient.create(token, AccountCommand(name = "Wallet")).body.get()
-                val second =
-                    panelAccountClient
-                        .create(token, AccountCommand(name = "Card", type = AccountType.CREDIT_CARD))
-                        .body
-                        .get()
-                panelAccountClient.create(donaldToken, AccountCommand(name = "Carteira"))
-
-                val listed = panelAccountClient.list(token).body.get()
-                listed shouldHaveSize 2
-                listed.map { it.id } shouldBe listOf(first.id, second.id)
-                listed.map { it.type } shouldBe listOf(AccountType.CHECKING, AccountType.CREDIT_CARD)
-            }
-
-            it("updates name, currency and type") {
-                val account = panelAccountClient.create(token, AccountCommand(name = "Wallet")).body.get()
-
-                val updated =
-                    panelAccountClient.update(
-                        token,
-                        account.id!!,
-                        AccountCommand(name = "Card", currency = "EUR", type = AccountType.CREDIT_CARD)
-                    )
-
-                updated.status shouldBe HttpStatus.OK
-                updated.body.get().let {
-                    it.name shouldBe "Card"
-                    it.currency shouldBe "EUR"
-                    it.type shouldBe AccountType.CREDIT_CARD
-                }
-            }
-
-            it("keeps the current currency when a blank one is sent") {
-                val account =
-                    panelAccountClient.create(token, AccountCommand(name = "Wallet", currency = "GBP")).body.get()
-
-                val updated = panelAccountClient.update(token, account.id!!, AccountCommand(name = "Wallet 2"))
-
-                updated.body.get().currency shouldBe "GBP"
-            }
-
-            it("hard deletes the account and its items") {
-                val account = panelAccountClient.create(token, AccountCommand(name = "Temp")).body.get()
-                itemRepo.saveAll(fakeItems(adminId, account.id!!, 3)).toList()
-                itemRepo.count() shouldBe 3
-
-                panelAccountClient.delete(token, account.id).status shouldBe HttpStatus.OK
-
-                accountRepo.findById(account.id) shouldBe null
-                itemRepo.count() shouldBe 0
-            }
-
-            it("does not expose accounts from another user") {
-                val donaldAccount = panelAccountClient.create(donaldToken, AccountCommand(name = "Carteira")).body.get()
-
-                panelAccountClient.read(token, donaldAccount.id!!).status shouldBe HttpStatus.NOT_FOUND
+        it("lists only the user accounts ordered by id") {
+            val first = panelAccountClient.create(token, AccountCommand(name = "Wallet")).body.get()
+            val second =
                 panelAccountClient
-                    .update(token, donaldAccount.id, AccountCommand(name = "Hacked"))
-                    .status shouldBe HttpStatus.NOT_FOUND
-                panelAccountClient.delete(token, donaldAccount.id).status shouldBe HttpStatus.NOT_FOUND
+                    .create(token, AccountCommand(name = "Card", type = AccountType.CREDIT_CARD))
+                    .body
+                    .get()
+            panelAccountClient.create(donaldToken, AccountCommand(name = "Carteira"))
+
+            val listed = panelAccountClient.list(token).body.get()
+            listed shouldHaveSize 2
+            listed.map { it.id } shouldBe listOf(first.id, second.id)
+            listed.map { it.type } shouldBe listOf(AccountType.CHECKING, AccountType.CREDIT_CARD)
+        }
+
+        it("updates name, currency and type") {
+            val account = panelAccountClient.create(token, AccountCommand(name = "Wallet")).body.get()
+
+            val updated =
+                panelAccountClient.update(
+                    token,
+                    account.id!!,
+                    AccountCommand(name = "Card", currency = "EUR", type = AccountType.CREDIT_CARD)
+                )
+
+            updated.status shouldBe HttpStatus.OK
+            updated.body.get().let {
+                it.name shouldBe "Card"
+                it.currency shouldBe "EUR"
+                it.type shouldBe AccountType.CREDIT_CARD
             }
         }
 
-        describe("item ownership") {
-            val token = authCookie(authClient, "admin")
-            val adminId = users.getValue("admin").id!!
+        it("keeps the current currency when a blank one is sent") {
+            val account =
+                panelAccountClient.create(token, AccountCommand(name = "Wallet", currency = "GBP")).body.get()
+
+            val updated = panelAccountClient.update(token, account.id!!, AccountCommand(name = "Wallet 2"))
+
+            updated.body.get().currency shouldBe "GBP"
+        }
+
+        it("hard deletes the account and its items") {
+            val account = panelAccountClient.create(token, AccountCommand(name = "Temp")).body.get()
+            itemRepo.saveAll(fakeItems(adminId, account.id!!, 3)).toList()
+            itemRepo.count() shouldBe 3
+
+            panelAccountClient.delete(token, account.id).status shouldBe HttpStatus.OK
+
+            accountRepo.findById(account.id) shouldBe null
+            itemRepo.count() shouldBe 0
+        }
+
+        it("does not expose accounts from another user") {
+            val donaldAccount = panelAccountClient.create(donaldToken, AccountCommand(name = "Carteira")).body.get()
+
+            panelAccountClient.read(token, donaldAccount.id!!).status shouldBe HttpStatus.NOT_FOUND
+            panelAccountClient
+                .update(token, donaldAccount.id, AccountCommand(name = "Hacked"))
+                .status shouldBe HttpStatus.NOT_FOUND
+            panelAccountClient.delete(token, donaldAccount.id).status shouldBe HttpStatus.NOT_FOUND
+        }
+    }
+
+    describe("item ownership") {
+        val token = authCookie(authClient, "admin")
+        val adminId = users.getValue("admin").id!!
+        val donaldId = users.getValue("donald").id!!
+
+        it("rejects items bound to another user account") {
+            val donaldAccount = accountRepo.save(Account("Carteira", "BRL", AccountType.CHECKING, donaldId))
+
+            val cmd =
+                ItemCommand(
+                    description = "Stolen",
+                    value = 10.0,
+                    itemType = ItemType.EXPENSE,
+                    year = 2026,
+                    month = 1,
+                    userId = adminId,
+                    accountId = donaldAccount.id!!
+                )
+
+            shouldThrow<HttpClientResponseException> {
+                itemClient.create(token, cmd)
+            }.status shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        it("accepts items bound to an owned account") {
+            val account = accountRepo.save(Account("Wallet", "USD", AccountType.CHECKING, adminId))
+
+            val cmd =
+                ItemCommand(
+                    description = "Mine",
+                    value = 10.0,
+                    itemType = ItemType.EXPENSE,
+                    year = 2026,
+                    month = 1,
+                    userId = adminId,
+                    accountId = account.id!!
+                )
+
+            val saved =
+                itemClient
+                    .create(token, cmd)
+                    .body
+                    .get()
+            saved.accountId shouldBe account.id
+
+            val edited = itemClient.update(token, saved.id!!, saved)
+            edited.status shouldBe HttpStatus.OK
+            edited.body.get().accountId shouldBe account.id
+        }
+    }
+
+    describe("user creation") {
+        val token = authCookie(authClient, "admin")
+
+        it("creates a locale named default checking account") {
+            val en =
+                userClient.create(
+                    token,
+                    UserCommand(
+                        username = "newen",
+                        name = "New English",
+                        email = "newen@glomgold.com",
+                        locale = Locale.US
+                    )
+                )
+            en.status shouldBe HttpStatus.OK
+            val enAccounts = accountRepo.findByUserIdOrderByIdAsc(en.body.get().id!!).toList()
+            enAccounts shouldHaveSize 1
+            enAccounts.first().let {
+                it.name shouldBe "Checking"
+                it.currency shouldBe "USD"
+                it.type shouldBe AccountType.CHECKING
+            }
+
+            val pt =
+                userClient.create(
+                    token,
+                    UserCommand(
+                        username = "newpt",
+                        name = "Novo Portugues",
+                        email = "newpt@glomgold.com",
+                        locale = Locale.of("pt", "BR")
+                    )
+                )
+            val ptAccounts = accountRepo.findByUserIdOrderByIdAsc(pt.body.get().id!!).toList()
+            ptAccounts shouldHaveSize 1
+            ptAccounts.first().let {
+                it.name shouldBe "Conta Corrente"
+                it.currency shouldBe "BRL"
+            }
+        }
+    }
+
+    describe("admin accounts") {
+        val token = authCookie(authClient, "admin")
+
+        fun page(path: String) = RefinePaginateQuery(HttpRequest.GET(path), 0, 25, "id", "ASC")
+
+        it("creates accounts for another user") {
             val donaldId = users.getValue("donald").id!!
 
-            it("rejects items bound to another user account") {
-                val donaldAccount = accountRepo.save(Account("Carteira", "BRL", AccountType.CHECKING, donaldId))
-
-                val cmd =
-                    ItemCommand(
-                        description = "Stolen",
-                        value = 10.0,
-                        itemType = ItemType.EXPENSE,
-                        year = 2026,
-                        month = 1,
-                        userId = adminId,
-                        accountId = donaldAccount.id!!
+            val created =
+                adminAccountClient.create(
+                    token,
+                    AccountCommand(
+                        name = "Donald Savings",
+                        currency = "BRL",
+                        type = AccountType.CHECKING,
+                        userId = donaldId
                     )
+                )
 
-                shouldThrow<HttpClientResponseException> {
-                    itemClient.create(token, cmd)
-                }.status shouldBe HttpStatus.BAD_REQUEST
-            }
-
-            it("accepts items bound to an owned account") {
-                val account = accountRepo.save(Account("Wallet", "USD", AccountType.CHECKING, adminId))
-
-                val cmd =
-                    ItemCommand(
-                        description = "Mine",
-                        value = 10.0,
-                        itemType = ItemType.EXPENSE,
-                        year = 2026,
-                        month = 1,
-                        userId = adminId,
-                        accountId = account.id!!
-                    )
-
-                val saved =
-                    itemClient
-                        .create(token, cmd)
-                        .body
-                        .get()
-                saved.accountId shouldBe account.id
-
-                val edited = itemClient.update(token, saved.id!!, saved)
-                edited.status shouldBe HttpStatus.OK
-                edited.body.get().accountId shouldBe account.id
-            }
+            created.status shouldBe HttpStatus.OK
+            created.body.get().userId shouldBe donaldId
+            created.body.get().currency shouldBe "BRL"
         }
 
-        describe("user creation") {
-            val token = authCookie(authClient, "admin")
+        it("lists accounts filtered by user") {
+            val donaldId = users.getValue("donald").id!!
+            val adminId = users.getValue("admin").id!!
+            accountRepo.save(Account("Carteira", "BRL", AccountType.CHECKING, donaldId))
+            accountRepo.save(Account("Donald Savings", "BRL", AccountType.CHECKING, donaldId))
+            accountRepo.save(Account("Wallet", "USD", AccountType.CHECKING, adminId))
 
-            it("creates a locale named default checking account") {
-                val en =
-                    userClient.create(
-                        token,
-                        UserCommand(
-                            username = "newen",
-                            name = "New English",
-                            email = "newen@glomgold.com",
-                            locale = Locale.US
-                        )
-                    )
-                en.status shouldBe HttpStatus.OK
-                val enAccounts = accountRepo.findByUserIdOrderByIdAsc(en.body.get().id!!).toList()
-                enAccounts shouldHaveSize 1
-                enAccounts.first().let {
-                    it.name shouldBe "Checking"
-                    it.currency shouldBe "USD"
-                    it.type shouldBe AccountType.CHECKING
-                }
+            val listed =
+                adminAccountClient
+                    .list(token, RefinePaginateQuery(HttpRequest.GET("/api/accounts"), 0, 25, "id", "ASC"))
+                    .body
+                    .get()
+            listed shouldHaveSize 3
 
-                val pt =
-                    userClient.create(
-                        token,
-                        UserCommand(
-                            username = "newpt",
-                            name = "Novo Portugues",
-                            email = "newpt@glomgold.com",
-                            locale = Locale.of("pt", "BR")
-                        )
-                    )
-                val ptAccounts = accountRepo.findByUserIdOrderByIdAsc(pt.body.get().id!!).toList()
-                ptAccounts shouldHaveSize 1
-                ptAccounts.first().let {
-                    it.name shouldBe "Conta Corrente"
-                    it.currency shouldBe "BRL"
-                }
-            }
+            val donaldAccounts = adminAccountClient.listFiltered(token, donaldId).body.get()
+            donaldAccounts shouldHaveSize 2
+            donaldAccounts.map { it.userId }.distinct() shouldBe listOf(donaldId)
         }
 
-        describe("admin accounts") {
-            val token = authCookie(authClient, "admin")
+        it("filters accounts by type and currency") {
+            val donaldId = users.getValue("donald").id!!
+            val adminId = users.getValue("admin").id!!
+            accountRepo.save(Account("Carteira", "BRL", AccountType.CHECKING, donaldId))
+            accountRepo.save(Account("Card", "USD", AccountType.CREDIT_CARD, adminId))
+            accountRepo.save(Account("Wallet", "USD", AccountType.CHECKING, adminId))
 
-            fun page(path: String) = RefinePaginateQuery(HttpRequest.GET(path), 0, 25, "id", "ASC")
+            val listed =
+                adminAccountClient
+                    .listFiltered(token, type = AccountType.CREDIT_CARD, currency = "USD")
+                    .body
+                    .get()
 
-            it("creates accounts for another user") {
-                val donaldId = users.getValue("donald").id!!
-
-                val created =
-                    adminAccountClient.create(
-                        token,
-                        AccountCommand(
-                            name = "Donald Savings",
-                            currency = "BRL",
-                            type = AccountType.CHECKING,
-                            userId = donaldId
-                        )
-                    )
-
-                created.status shouldBe HttpStatus.OK
-                created.body.get().userId shouldBe donaldId
-                created.body.get().currency shouldBe "BRL"
-            }
-
-            it("lists accounts filtered by user") {
-                val donaldId = users.getValue("donald").id!!
-                val adminId = users.getValue("admin").id!!
-                accountRepo.save(Account("Carteira", "BRL", AccountType.CHECKING, donaldId))
-                accountRepo.save(Account("Donald Savings", "BRL", AccountType.CHECKING, donaldId))
-                accountRepo.save(Account("Wallet", "USD", AccountType.CHECKING, adminId))
-
-                val listed =
-                    adminAccountClient
-                        .list(token, RefinePaginateQuery(HttpRequest.GET("/api/accounts"), 0, 25, "id", "ASC"))
-                        .body
-                        .get()
-                listed shouldHaveSize 3
-
-                val donaldAccounts = adminAccountClient.listFiltered(token, donaldId).body.get()
-                donaldAccounts shouldHaveSize 2
-                donaldAccounts.map { it.userId }.distinct() shouldBe listOf(donaldId)
-            }
-
-            it("filters accounts by type and currency") {
-                val donaldId = users.getValue("donald").id!!
-                val adminId = users.getValue("admin").id!!
-                accountRepo.save(Account("Carteira", "BRL", AccountType.CHECKING, donaldId))
-                accountRepo.save(Account("Card", "USD", AccountType.CREDIT_CARD, adminId))
-                accountRepo.save(Account("Wallet", "USD", AccountType.CHECKING, adminId))
-
-                val listed =
-                    adminAccountClient
-                        .listFiltered(token, type = AccountType.CREDIT_CARD, currency = "USD")
-                        .body
-                        .get()
-
-                listed.map { it.name } shouldBe listOf("Card")
-            }
-
-            it("is restricted to admins") {
-                val donaldToken = authCookie(authClient, "donald")
-                shouldThrow<HttpClientResponseException> {
-                    adminAccountClient.list(
-                        donaldToken,
-                        RefinePaginateQuery(HttpRequest.GET("/api/accounts"), 0, 25, "id", "ASC")
-                    )
-                }.status shouldBe HttpStatus.FORBIDDEN
-            }
+            listed.map { it.name } shouldBe listOf("Card")
         }
-    })
+
+        it("is restricted to admins") {
+            val donaldToken = authCookie(authClient, "donald")
+            shouldThrow<HttpClientResponseException> {
+                adminAccountClient.list(
+                    donaldToken,
+                    RefinePaginateQuery(HttpRequest.GET("/api/accounts"), 0, 25, "id", "ASC")
+                )
+            }.status shouldBe HttpStatus.FORBIDDEN
+        }
+    }
+})
 
 @Client("/api/panel/accounts")
 interface PanelAccountClient {

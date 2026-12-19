@@ -1,4 +1,4 @@
-package io.github.pintowar.glomgold.controller
+package io.github.pintowar.glomgold.controller.admin
 
 import io.github.pintowar.glomgold.dto.ItemCommand
 import io.github.pintowar.glomgold.dto.toCommand
@@ -47,5 +47,5 @@ class ItemController(
 
     private suspend fun owned(dto: ItemCommand): Boolean =
         accountRepository.findByIdAndUserId(dto.accountId, dto.userId) != null &&
-            (dto.categoryId == null || categoryRepository.findByIdAndUserId(dto.categoryId, dto.userId) != null)
+                (dto.categoryId == null || categoryRepository.findByIdAndUserId(dto.categoryId, dto.userId) != null)
 }

@@ -1,4 +1,4 @@
-package io.github.pintowar.glomgold.controller
+package io.github.pintowar.glomgold.controller.panel
 
 import io.github.pintowar.glomgold.dto.ChangePassword
 import io.github.pintowar.glomgold.dto.CsvColumnMapping
