@@ -12,8 +12,8 @@ type TitleRule = {
 const titleRules: TitleRule[] = [
   {
     match: (pathname) => pathname === "/" || pathname === "/panel" || pathname === "/monthly-items",
-    key: "header.menu.monthlyTransactions",
-    fallback: "Monthly Transactions",
+    key: "header.menu.monthlyLedger",
+    fallback: "Monthly Ledger",
   },
   {
     match: (pathname) => pathname === "/panel/accounts",

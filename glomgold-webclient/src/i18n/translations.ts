@@ -13,7 +13,7 @@ const translations: Record<SupportedLang, Record<string, string>> = {
     "pages.login.invalidCredentials": "Invalid username or password",
     // header
     "header.menu.panel": "Panel",
-    "header.menu.monthlyTransactions": "Monthly Transactions",
+    "header.menu.monthlyLedger": "Monthly Ledger",
     "header.menu.reports": "Reports",
     "header.menu.yearlyReport": "Yearly Report",
     "header.menu.overallReport": "Overall Report",
@@ -256,7 +256,7 @@ const translations: Record<SupportedLang, Record<string, string>> = {
     "pages.login.passwordPlaceholder": "Senha",
     "pages.login.invalidCredentials": "Usuário ou senha inválidos",
     "header.menu.panel": "Painel",
-    "header.menu.monthlyTransactions": "Transações Mensais",
+    "header.menu.monthlyLedger": "Livro Mensal",
     "header.menu.reports": "Relatórios",
     "header.menu.yearlyReport": "Relatório Anual",
     "header.menu.overallReport": "Relatório Geral",

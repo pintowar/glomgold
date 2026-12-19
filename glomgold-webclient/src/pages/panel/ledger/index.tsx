@@ -3,18 +3,18 @@ import { useCustom } from "@refinedev/core";
 import dayjs from "dayjs";
 import { Loader2 } from "lucide-react";
 
-import { MonthItemsCard } from "@/components/panel/control/MonthItemsCard";
-import { MonthStatsCard } from "@/components/panel/control/MonthStatsCard";
-import { PeriodNavigationCard } from "@/components/panel/control/PeriodNavigationCard";
-import { PeriodSummaryCard } from "@/components/panel/control/PeriodSummaryCard";
-import type { PanelItem } from "@/components/panel/control/types";
+import { MonthItemsCard } from "@/components/panel/ledger/MonthItemsCard";
+import { MonthStatsCard } from "@/components/panel/ledger/MonthStatsCard";
+import { PeriodNavigationCard } from "@/components/panel/ledger/PeriodNavigationCard";
+import { PeriodSummaryCard } from "@/components/panel/ledger/PeriodSummaryCard";
+import type { PanelItem } from "@/components/panel/ledger/types";
 import { PANEL_QUERY_KEYS, PANEL_URLS, PERIOD_FORMAT } from "@/constants";
 import { useIdentityDefaults } from "@/hooks/useIdentityDefaults";
 import { usePanelAccounts } from "@/hooks/usePanelAccounts";
 import { usePanelSearchParams } from "@/hooks/usePanelSearchParams";
 import type { IItem, ISummary } from "@/interfaces";
 
-interface ControlPanelData {
+interface LedgerPanelData {
   items: IItem[];
   stats: IItem[];
   total: ISummary;
@@ -35,7 +35,7 @@ const normalizeSummary = (summary?: Partial<ISummary> | null): ISummary => ({
   balance: toFiniteNumber(summary?.balance),
 });
 
-export const ControlPanel = () => {
+export const LedgerPanel = () => {
   const { locale, currency, symbol } = useIdentityDefaults();
   const { accounts, isLoading: isLoadingAccounts } = usePanelAccounts();
   const { searchParams, updateSearchParams } = usePanelSearchParams();
@@ -60,7 +60,7 @@ export const ControlPanel = () => {
   const {
     query: { isLoading },
     result,
-  } = useCustom<ControlPanelData>({
+  } = useCustom<LedgerPanelData>({
     url: PANEL_URLS.panel,
     method: "get",
     config: { query: { period: formattedPeriod, accountId } },
