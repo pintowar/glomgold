@@ -13,10 +13,16 @@ type ThemeToggleProps = {
   showLabel?: boolean;
 };
 
+const getSystemTheme = (): "dark" | "light" =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+
 export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) {
   const translate = useTranslate();
   const { theme, setTheme } = useTheme();
-  const [systemTheme, setSystemTheme] = useState<"dark" | "light">("light");
+  const [systemTheme, setSystemTheme] = useState<"dark" | "light">(getSystemTheme);
 
   useEffect(() => {
     if (theme !== "system") return;
@@ -29,22 +35,6 @@ export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) 
     return () => media.removeEventListener("change", syncSystemTheme);
   }, [theme]);
 
-  const cycleTheme = () => {
-    switch (theme) {
-      case "light":
-        setTheme("dark");
-        break;
-      case "dark":
-        setTheme("system");
-        break;
-      case "system":
-        setTheme("light");
-        break;
-      default:
-        setTheme("light");
-    }
-  };
-
   const resolvedTheme = theme === "system" ? systemTheme : theme;
   const isDark = resolvedTheme === "dark";
   const Icon = isDark ? Moon : Sun;
@@ -53,11 +43,15 @@ export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) 
     isDark ? "Dark" : "Light"
   );
 
+  const toggleTheme = () => {
+    setTheme(isDark ? "light" : "dark");
+  };
+
   return (
     <Button
       variant="outline"
       size={showLabel ? "default" : "icon"}
-      onClick={cycleTheme}
+      onClick={toggleTheme}
       aria-label={translate("header.theme.toggle", "Toggle theme")}
       className={cn(
         "border-sidebar-border bg-card text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
