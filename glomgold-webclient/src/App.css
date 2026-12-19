@@ -83,6 +83,11 @@
   --sidebar-accent-foreground: #4f46e5;
   --sidebar-border: #e8ecf1;
   --sidebar-ring: #818cf8;
+
+  /* Brand logo (light theme) */
+  --logo-ink: #252836;
+  --logo-mark: #818cf8;
+  --logo-mark-detail: #4f46e5;
 }
 
 .dark {
@@ -119,6 +124,11 @@
   --sidebar-accent-foreground: #a5b4fc;
   --sidebar-border: rgba(232, 236, 241, 0.12);
   --sidebar-ring: #818cf8;
+
+  /* Brand logo (dark theme) */
+  --logo-ink: #f8f8f8;
+  --logo-mark: #e1e1e1;
+  --logo-mark-detail: #a8a8a8;
 }
 
 @layer base {

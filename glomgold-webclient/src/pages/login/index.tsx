@@ -2,7 +2,7 @@ import { useLogin, useTranslate } from "@refinedev/core";
 import { useForm } from "react-hook-form";
 import { Loader2 } from "lucide-react";
 
-import logo from "@/assets/images/glomgold-logo.png";
+import { GlomgoldLogo } from "@/components/brand/GlomgoldLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TextInput } from "@/components/common/form-fields";
@@ -25,7 +25,12 @@ export const Login = () => {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex justify-center">
-          <img src={logo} alt="Glomgold Logo" className="h-24" />
+          <GlomgoldLogo
+            className="h-24 w-auto"
+            role="img"
+            aria-label="Glomgold Logo"
+            aria-hidden={false}
+          />
         </div>
         <Card>
           <CardHeader>

@@ -16,6 +16,7 @@ import {
 import { useGetIdentity, useLogout, usePermissions, useTranslate } from "@refinedev/core";
 import { Link, useLocation } from "react-router";
 
+import { GlomgoldMark } from "@/components/brand/GlomgoldLogo";
 import { ThemeToggle } from "@/components/refine-ui/theme/theme-toggle";
 import {
   DropdownMenu,
@@ -37,7 +38,6 @@ import {
   SidebarMenuItem,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import logo from "@/assets/images/glomgold-logo-collapsed.png";
 import type { SessionUser } from "@/providers/session";
 
 type NavItem = { to: string; label: string; icon: React.ElementType; exact?: boolean };
@@ -116,16 +116,12 @@ export const AppSidebar = () => {
           to="/panel"
           className="flex min-w-0 items-center gap-2 overflow-hidden group-data-[collapsible=icon]:hidden"
         >
-          <img src={logo} alt="Glomgold" className="h-6 w-6 shrink-0" />
+          <GlomgoldMark className="h-6 w-auto shrink-0" />
           <span className="text-base font-bold tracking-tight">Glomgold</span>
         </Link>
         <SidebarTrigger className="ml-auto group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8">
           <PanelLeftIcon className="group-data-[collapsible=icon]:hidden" />
-          <img
-            src={logo}
-            alt=""
-            className="hidden size-6 group-data-[collapsible=icon]:block"
-          />
+          <GlomgoldMark className="hidden size-6 group-data-[collapsible=icon]:block" />
           <span className="sr-only">Toggle Sidebar</span>
         </SidebarTrigger>
       </SidebarHeader>
