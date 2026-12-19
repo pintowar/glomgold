@@ -116,8 +116,10 @@ export const AppSidebar = () => {
           to="/panel"
           className="flex min-w-0 items-center gap-2 overflow-hidden group-data-[collapsible=icon]:hidden"
         >
-          <GlomgoldMark className="h-6 w-auto shrink-0" />
-          <span className="text-base font-bold tracking-tight">Glomgold</span>
+          <GlomgoldMark className="block h-6 w-auto shrink-0 self-center" />
+          <span className="flex h-6 items-center text-base leading-none font-bold tracking-tight">
+            Glomgold
+          </span>
         </Link>
         <SidebarTrigger className="ml-auto group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8">
           <PanelLeftIcon className="group-data-[collapsible=icon]:hidden" />
