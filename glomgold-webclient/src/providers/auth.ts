@@ -9,15 +9,27 @@ import { translateKey } from "../i18n/translations";
 
 const storage = LocalStorage.getInstance();
 
+/**
+ * Drops cached query errors and inactive session data so stale 401 effects cannot
+ * fire `onError` after a new login. Active queries (Refine's auth identity/check
+ * observers) stay in place so they keep refetching normally.
+ */
+const removeSessionQueries = () => {
+  queryClient.removeQueries({
+    predicate: (query) => query.state.status === "error" || !query.isActive(),
+  });
+};
+
 export const authProvider: AuthProvider = {
   login: async ({ username, password }) => {
     try {
       // Credentials are exchanged for an HttpOnly cookie; nothing is stored here.
       await request("/api/login", jsonRequest("POST", { username, password }));
       const data = await request<SessionUser>("/api/auth/me");
-      // Drop cached queries (including any 401 errors from the expired session)
-      // before exposing the new session so old failures are never replayed.
-      queryClient.removeQueries();
+      // Drop stale 401 errors and previous-session data before the authenticated
+      // shell mounts; otherwise cached error effects re-run onError and log the
+      // new session out, and the old user's data can flash briefly.
+      removeSessionQueries();
       storage.setSession(data);
       return {
         success: true,
@@ -25,7 +37,7 @@ export const authProvider: AuthProvider = {
       };
     } catch {
       const lang = getStoredLang();
-      queryClient.removeQueries();
+      removeSessionQueries();
       storage.clearSession();
       return {
         success: false,
@@ -43,7 +55,7 @@ export const authProvider: AuthProvider = {
     } catch {
       // Ignore server errors: drop the client session regardless.
     } finally {
-      queryClient.removeQueries();
+      removeSessionQueries();
       storage.clearSession();
     }
     return {
@@ -72,7 +84,7 @@ export const authProvider: AuthProvider = {
   onError: async (error) => {
     if (getErrorStatus(error) === 401 && storage.isLoggedIn()) {
       const hash = typeof window !== "undefined" ? window.location.hash : "";
-      queryClient.removeQueries();
+      removeSessionQueries();
       storage.clearSession();
       return {
         logout: true,

@@ -11,6 +11,9 @@ const createAccount = async (page: Page, name: string) => {
   await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
   await expectToast(page, "Conta criada.");
   await expect(accountRow(page, name)).toBeVisible();
+  // Radix keeps the modal body lock while the close animation runs; wait for the
+  // dialog to unmount before clicking anything else on the page.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 };
 
 const deleteAccount = async (page: Page, name: string) => {
@@ -18,6 +21,7 @@ const deleteAccount = async (page: Page, name: string) => {
   await confirmAlertDialog(page);
   await expectToast(page, "Conta removida.");
   await expect(accountRow(page, name)).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 };
 
 test.describe("Panel accounts", () => {
@@ -57,6 +61,7 @@ test.describe("Panel accounts", () => {
     await dialog.getByRole("button", { name: "Salvar" }).click();
     await expectToast(page, "Conta atualizada.");
     await expect(accountRow(page, editedName)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     await deleteAccount(page, editedName);
   });

@@ -30,7 +30,7 @@ export const signedIn = async (page: Page, user: UserKind = "admin") => {
   await loginViaUi(page, username, password);
   await page.waitForURL(user === "admin" ? /#\/admin\/dashboard/ : /#\/panel/);
   // Wait for the locale-synced shell so translated labels/toasts are stable.
-  await expect(page.getByRole("link", { name: user === "admin" ? "Dashboard" : "Painel" })).toBeVisible();
+  await expect(page.getByRole("link", { name: user === "admin" ? "Dashboard" : "Livro Mensal" })).toBeVisible();
 };
 
 /** Logs out through the sidebar user menu and waits for the login redirect. */

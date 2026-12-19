@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryObserver } from "@tanstack/react-query";
 
 import { SESSION_KEY } from "../constants";
 import { errorJson, json, mockApi } from "../test/api";
@@ -74,6 +75,30 @@ describe("authProvider", () => {
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(storedSession()).toEqual(userSession);
+  });
+
+  it("keeps active auth queries subscribed across login so identity and locale keep updating", async () => {
+    const queryFn = vi.fn().mockResolvedValue(null);
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ["auth", "identity"],
+      queryFn,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+
+    mockApi([
+      { method: "POST", path: "/api/login", reply: json({}) },
+      { method: "GET", path: "/api/auth/me", reply: json(userSession) },
+    ]);
+    await authProvider.login?.({ username: "donald", password: "secret" });
+
+    const queries = queryClient.getQueryCache().getAll();
+    expect(queries).toHaveLength(1);
+    expect(queries[0]?.isActive()).toBe(true);
+
+    await queryClient.invalidateQueries({ queryKey: ["auth", "identity"] });
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    unsubscribe();
   });
 
   it("redirects admins to /admin", async () => {

@@ -29,7 +29,7 @@ test.describe("Session expiry", () => {
 
     await loginViaUi(page, "donald", "123123");
     await expect(page).toHaveURL(/#\/panel/);
-    await expect(page.getByRole("link", { name: "Painel" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Livro Mensal" })).toBeVisible();
   });
 
   test("re-login after in-tab expiry works without reloading", async ({ page, context }) => {
@@ -52,6 +52,6 @@ test.describe("Session expiry", () => {
 
     await expect(page.locator("table a").first()).toBeVisible();
     await expect(page).toHaveURL(/#\/panel\/yearly-report/);
-    await expect(page.getByRole("link", { name: "Painel" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Livro Mensal" })).toBeVisible();
   });
 });
