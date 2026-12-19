@@ -158,20 +158,24 @@ export const MonthStatsCard = ({
         ) : (
           <>
             <div className="flex flex-col gap-5 py-1">
-              <DistributionRow
-                label={translate("panel.monthStats.expensesByDescription", "Expenses by Description")}
-                total={totals.EXPENSE}
-                segments={byType.EXPENSE}
-                colorByKey={colorByKey}
-                currencyFormat={currencyFormat}
-              />
-              <DistributionRow
-                label={translate("panel.monthStats.incomeByDescription", "Income by Description")}
-                total={totals.INCOME}
-                segments={byType.INCOME}
-                colorByKey={colorByKey}
-                currencyFormat={currencyFormat}
-              />
+              {totals.EXPENSE > 0 && (
+                <DistributionRow
+                  label={translate("panel.monthStats.expensesByDescription", "Expenses by Description")}
+                  total={totals.EXPENSE}
+                  segments={byType.EXPENSE}
+                  colorByKey={colorByKey}
+                  currencyFormat={currencyFormat}
+                />
+              )}
+              {totals.INCOME > 0 && (
+                <DistributionRow
+                  label={translate("panel.monthStats.incomeByDescription", "Income by Description")}
+                  total={totals.INCOME}
+                  segments={byType.INCOME}
+                  colorByKey={colorByKey}
+                  currencyFormat={currencyFormat}
+                />
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3">

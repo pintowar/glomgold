@@ -194,6 +194,32 @@ describe("MonthStatsCard", () => {
     expect(screen.queryByText("Expenses by Description")).not.toBeInTheDocument();
   });
 
+  it("hides the income bar when there is no income", () => {
+    renderWithProviders(
+      <MonthStatsCard
+        tableData={[item(1, "Lunch", "EXPENSE", -25)]}
+        locale="en-US"
+        currency="USD"
+      />
+    );
+
+    expect(screen.getByText("Expenses by Description")).toBeInTheDocument();
+    expect(screen.queryByText("Income by Description")).not.toBeInTheDocument();
+  });
+
+  it("hides the expense bar when there is no expense", () => {
+    renderWithProviders(
+      <MonthStatsCard
+        tableData={[item(1, "Salary", "INCOME", 2500)]}
+        locale="en-US"
+        currency="USD"
+      />
+    );
+
+    expect(screen.getByText("Income by Description")).toBeInTheDocument();
+    expect(screen.queryByText("Expenses by Description")).not.toBeInTheDocument();
+  });
+
   it("groups values by description, aggregates types and folds the tail into Others", async () => {
     const user = userEvent.setup();
     const tableData: IItem[] = [
