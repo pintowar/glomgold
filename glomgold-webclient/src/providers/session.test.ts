@@ -51,6 +51,39 @@ describe("LocalStorage session", () => {
     expect(storage.getSession()).toBeNull();
   });
 
+  it("clears preference keys on logout", () => {
+    const storage = LocalStorage.getInstance();
+    storage.setSession(session);
+    localStorage.setItem("glomgold-locale:3", "pt-BR");
+    localStorage.setItem("refine-ui-theme:3", "dark");
+    localStorage.setItem("glomgold-locale:4", "en-US");
+    localStorage.setItem("refine-ui-theme:4", "light");
+    localStorage.setItem("glomgold-locale", "pt-BR");
+    localStorage.setItem("refine-ui-theme", "dark");
+
+    storage.clearSession();
+
+    expect(storage.getSession()).toBeNull();
+    expect(localStorage.getItem("glomgold-locale:3")).toBeNull();
+    expect(localStorage.getItem("refine-ui-theme:3")).toBeNull();
+    expect(localStorage.getItem("glomgold-locale:4")).toBeNull();
+    expect(localStorage.getItem("refine-ui-theme:4")).toBeNull();
+    expect(localStorage.getItem("glomgold-locale")).toBeNull();
+    expect(localStorage.getItem("refine-ui-theme")).toBeNull();
+  });
+
+  it("clears legacy unscoped preference keys when a session starts", () => {
+    const storage = LocalStorage.getInstance();
+    localStorage.setItem("glomgold-locale", "pt-BR");
+    localStorage.setItem("refine-ui-theme", "dark");
+
+    storage.setSession(session);
+
+    expect(localStorage.getItem("glomgold-locale")).toBeNull();
+    expect(localStorage.getItem("refine-ui-theme")).toBeNull();
+    expect(storage.getSession()).toEqual(session);
+  });
+
   it("returns its singleton instance", () => {
     expect(LocalStorage.getInstance()).toBe(LocalStorage.getInstance());
   });

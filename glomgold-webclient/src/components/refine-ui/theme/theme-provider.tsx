@@ -1,21 +1,22 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import {
+  SESSION_CHANGED_EVENT,
+  clearLegacyThemePreferences,
+} from "@/utils/userPreferences";
 
 type Theme = "dark" | "light" | "system";
 
 type ThemeProviderProps = {
   children: React.ReactNode;
   defaultTheme?: Theme;
-  storageKey?: string;
 };
 
 type ThemeProviderState = {
   theme: Theme;
   setTheme: (theme: Theme) => void;
 };
-
-const THEME_VALUES: Theme[] = ["dark", "light", "system"];
 
 const initialState: ThemeProviderState = {
   theme: "system",
@@ -30,20 +31,17 @@ const getSystemTheme = (): "dark" | "light" =>
     ? "dark"
     : "light";
 
-const readStoredTheme = (storageKey: string, fallback: Theme): Theme => {
-  const stored = localStorage.getItem(storageKey);
-  return THEME_VALUES.includes(stored as Theme) ? (stored as Theme) : fallback;
-};
-
 export function ThemeProvider({
   children,
   defaultTheme = "system",
-  storageKey = "refine-ui-theme",
   ...props
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(() =>
-    readStoredTheme(storageKey, defaultTheme)
-  );
+  const [theme, setTheme] = useState<Theme>(defaultTheme);
+
+  useEffect(() => {
+    // Theme is intentionally not persisted; remove leftovers from older builds.
+    clearLegacyThemePreferences();
+  }, []);
 
   useEffect(() => {
     const root = window.document.documentElement;
@@ -61,17 +59,17 @@ export function ThemeProvider({
     return () => media.removeEventListener("change", applyTheme);
   }, [theme]);
 
-  const updateTheme = useCallback(
-    (nextTheme: Theme) => {
-      localStorage.setItem(storageKey, nextTheme);
-      setTheme(nextTheme);
-    },
-    [storageKey]
-  );
+  // Keep the theme in-memory only, but reset it when the session changes so
+  // one user's choice never carries over to another user in the same tab.
+  useEffect(() => {
+    const resetTheme = () => setTheme(defaultTheme);
+    window.addEventListener(SESSION_CHANGED_EVENT, resetTheme);
+    return () => window.removeEventListener(SESSION_CHANGED_EVENT, resetTheme);
+  }, [defaultTheme]);
 
   const value = {
     theme,
-    setTheme: updateTheme,
+    setTheme,
   };
 
   return (

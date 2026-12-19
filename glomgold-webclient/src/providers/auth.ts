@@ -20,12 +20,13 @@ export const authProvider: AuthProvider = {
         redirectTo: (data.roles ?? []).includes("ROLE_ADMIN") ? "/admin" : "/panel",
       };
     } catch {
+      const lang = getStoredLang();
       storage.clearSession();
       return {
         success: false,
         error: {
           name: "LoginError",
-          message: translateKey(getStoredLang(), "pages.login.invalidCredentials"),
+          message: translateKey(lang, "pages.login.invalidCredentials"),
         },
       };
     }

@@ -59,7 +59,7 @@ describe("authProvider", () => {
   });
 
   it("clears the session and translates the error on failed login", async () => {
-    localStorage.setItem("glomgold-locale", "pt-BR");
+    localStorage.setItem("glomgold-locale:3", "pt-BR");
     localStorage.setItem(SESSION_KEY, JSON.stringify(userSession));
     mockApi([
       { method: "POST", path: "/api/login", reply: errorJson(401) },

@@ -1,5 +1,7 @@
 export const API_URL = "/api";
 export const SESSION_KEY = "glomgold-session";
+export const LOCALE_STORAGE_KEY = "glomgold-locale";
+export const USER_PREFERENCE_KEYS = [LOCALE_STORAGE_KEY] as const;
 export const DEFAULT_LOCALE = "en-US";
 export const DEFAULT_CURRENCY = "USD";
 export const DEFAULT_SYMBOL = "$";
