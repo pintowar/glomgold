@@ -31,4 +31,27 @@ test.describe("Session expiry", () => {
     await expect(page).toHaveURL(/#\/panel/);
     await expect(page.getByRole("link", { name: "Painel" })).toBeVisible();
   });
+
+  test("re-login after in-tab expiry works without reloading", async ({ page, context }) => {
+    await signedIn(page, "common");
+    await gotoHash(page, "/panel");
+    await expect(page.getByTestId("period-summary-card")).toBeVisible();
+
+    await context.clearCookies();
+
+    // Trigger a client-side navigation so the next panel query receives a 401
+    // while the SPA and its React Query cache stay mounted (no document reload).
+    await page.evaluate(() => {
+      window.location.hash = "#/panel/yearly-report";
+    });
+
+    await expect(page).toHaveURL(/#\/login\?to=/);
+    expect(await storedSession(page)).toBeNull();
+
+    await loginViaUi(page, "donald", "123123");
+
+    await expect(page.locator("table a").first()).toBeVisible();
+    await expect(page).toHaveURL(/#\/panel\/yearly-report/);
+    await expect(page.getByRole("link", { name: "Painel" })).toBeVisible();
+  });
 });

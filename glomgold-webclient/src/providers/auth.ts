@@ -2,6 +2,7 @@ import type { AuthProvider } from "@refinedev/core";
 
 import { buildLoginRedirect, getErrorStatus } from "./authUtils";
 import { jsonRequest, request } from "./http";
+import { queryClient } from "./queryClient";
 import { LocalStorage, type SessionUser } from "./session";
 import { getStoredLang } from "../i18n/locale";
 import { translateKey } from "../i18n/translations";
@@ -14,6 +15,9 @@ export const authProvider: AuthProvider = {
       // Credentials are exchanged for an HttpOnly cookie; nothing is stored here.
       await request("/api/login", jsonRequest("POST", { username, password }));
       const data = await request<SessionUser>("/api/auth/me");
+      // Drop cached queries (including any 401 errors from the expired session)
+      // before exposing the new session so old failures are never replayed.
+      queryClient.removeQueries();
       storage.setSession(data);
       return {
         success: true,
@@ -21,6 +25,7 @@ export const authProvider: AuthProvider = {
       };
     } catch {
       const lang = getStoredLang();
+      queryClient.removeQueries();
       storage.clearSession();
       return {
         success: false,
@@ -38,6 +43,7 @@ export const authProvider: AuthProvider = {
     } catch {
       // Ignore server errors: drop the client session regardless.
     } finally {
+      queryClient.removeQueries();
       storage.clearSession();
     }
     return {
@@ -66,6 +72,7 @@ export const authProvider: AuthProvider = {
   onError: async (error) => {
     if (getErrorStatus(error) === 401 && storage.isLoggedIn()) {
       const hash = typeof window !== "undefined" ? window.location.hash : "";
+      queryClient.removeQueries();
       storage.clearSession();
       return {
         logout: true,
