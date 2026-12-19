@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { useTranslate } from "@refinedev/core";
 import { BarChart3 } from "lucide-react";
 
-import { Badge } from "../../ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "../../ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import { ITEM_TYPES, type ItemType } from "../../../constants";
@@ -10,9 +9,13 @@ import { useCurrencyFormat } from "../../../hooks/useCurrencyFormat";
 import type { IItem } from "../../../interfaces";
 
 const SEGMENT_COLORS = ["#818CF8", "#6366F1", "#3080FF", "#FCBB00", "#F99C00", "#8D54FF", "#FB7185", "#A78BFA"];
+const OTHERS_COLOR = "#94A3B8";
+const OTHERS_KEY = "__others__";
+const TOP_ITEMS_PER_TYPE = 7;
 
 interface Segment {
-  description: string;
+  key: string;
+  label: string;
   value: number;
 }
 
@@ -20,13 +23,13 @@ const DistributionRow = ({
   label,
   total,
   segments,
-  colorByDescription,
+  colorByKey,
   currencyFormat,
 }: {
   label: string;
   total: number;
   segments: Segment[];
-  colorByDescription: Map<string, string>;
+  colorByKey: Map<string, string>;
   currencyFormat: (value: number) => string;
 }) => (
   <div className="flex flex-col gap-2">
@@ -38,17 +41,17 @@ const DistributionRow = ({
       {segments.map((segment) => {
         const share = total > 0 ? (segment.value / total) * 100 : 0;
         return (
-          <Tooltip key={segment.description}>
+          <Tooltip key={segment.key}>
             <TooltipTrigger asChild>
               <button
                 type="button"
-                aria-label={`${segment.description}: ${currencyFormat(segment.value)}`}
+                aria-label={`${segment.label}: ${currencyFormat(segment.value)}`}
                 className="h-full min-w-1 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                style={{ width: `${share}%`, backgroundColor: colorByDescription.get(segment.description) }}
+                style={{ width: `${share}%`, backgroundColor: colorByKey.get(segment.key) }}
               />
             </TooltipTrigger>
             <TooltipContent className="border border-primary/40 bg-card text-card-foreground">
-              <p className="font-bold">{segment.description}</p>
+              <p className="font-bold">{segment.label}</p>
               <p className="tabular-nums text-muted-foreground">
                 {currencyFormat(segment.value)} · {share.toLocaleString(undefined, { maximumFractionDigits: 1 })}%
               </p>
@@ -71,8 +74,9 @@ export const MonthStatsCard = ({
 }) => {
   const translate = useTranslate();
   const currencyFormat = useCurrencyFormat(locale, currency);
+  const othersLabel = translate("panel.monthStats.others", "Others");
 
-  const { byType, totals, descriptions, colorByDescription } = useMemo(() => {
+  const { byType, totals, legendItems, colorByKey } = useMemo(() => {
     const grouped = new Map<string, Record<ItemType, number>>();
     const typeTotals: Record<ItemType, number> = { EXPENSE: 0, INCOME: 0 };
 
@@ -85,50 +89,66 @@ export const MonthStatsCard = ({
       typeTotals[item.itemType] += value;
     });
 
-    const sortedDescriptions = Array.from(grouped.entries())
-      .sort(([, left], [, right]) => right.EXPENSE + right.INCOME - (left.EXPENSE + left.INCOME))
-      .map(([description]) => description);
-
     const segmentsByType = Object.fromEntries(
-      ITEM_TYPES.map((type) => [
-        type,
-        sortedDescriptions
-          .map((description) => ({ description, value: grouped.get(description)?.[type] ?? 0 }))
-          .filter((segment) => segment.value > 0),
-      ])
+      ITEM_TYPES.map((type) => {
+        const entries = Array.from(grouped.entries())
+          .map(([description, values]) => ({ description, value: values[type] }))
+          .filter((entry) => entry.value > 0)
+          .sort((left, right) => right.value - left.value || left.description.localeCompare(right.description));
+
+        const segments: Segment[] = entries
+          .slice(0, TOP_ITEMS_PER_TYPE)
+          .map(({ description, value }) => ({ key: description, label: description, value }));
+
+        const othersValue = entries.slice(TOP_ITEMS_PER_TYPE).reduce((sum, entry) => sum + entry.value, 0);
+        if (othersValue > 0) {
+          segments.push({ key: OTHERS_KEY, label: othersLabel, value: othersValue });
+        }
+
+        return [type, segments];
+      })
     ) as Record<ItemType, Segment[]>;
+
+    const legend: { key: string; label: string }[] = [];
+    const seen = new Set<string>();
+    ITEM_TYPES.forEach((type) => {
+      segmentsByType[type].forEach((segment) => {
+        if (!seen.has(segment.key)) {
+          seen.add(segment.key);
+          legend.push({ key: segment.key, label: segment.label });
+        }
+      });
+    });
+
+    const colors = new Map<string, string>();
+    let colorIndex = 0;
+    legend.forEach(({ key }) => {
+      if (key === OTHERS_KEY) {
+        colors.set(key, OTHERS_COLOR);
+      } else {
+        colors.set(key, SEGMENT_COLORS[colorIndex % SEGMENT_COLORS.length]);
+        colorIndex += 1;
+      }
+    });
 
     return {
       byType: segmentsByType,
       totals: typeTotals,
-      descriptions: sortedDescriptions,
-      colorByDescription: new Map(
-        sortedDescriptions.map((description, index) => [description, SEGMENT_COLORS[index % SEGMENT_COLORS.length]])
-      ),
+      legendItems: legend,
+      colorByKey: colors,
     };
-  }, [tableData]);
+  }, [tableData, othersLabel]);
 
   return (
     <Card className="h-full w-full min-w-0">
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <CardTitle className="text-[22px] leading-[1.25] font-normal">
-            {translate("panel.monthStats.title", "Breakdown by Description")}
-          </CardTitle>
-          <p className="text-xs text-muted-foreground">
-            {translate(
-              "panel.monthStats.description",
-              "Hover any segment to inspect description share and exact total."
-            )}
-          </p>
-        </div>
-        <Badge variant="outline" className="border-primary/30 bg-accent text-accent-foreground">
-          {translate("panel.monthStats.stackedDistribution", "Stacked Distribution")}
-        </Badge>
+      <CardHeader>
+        <CardTitle className="text-[22px] leading-[1.25] font-normal">
+          {translate("panel.monthStats.title", "Breakdown by Description")}
+        </CardTitle>
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col justify-between gap-5">
-        {descriptions.length === 0 ? (
+        {legendItems.length === 0 ? (
           <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 text-center">
             <BarChart3 className="size-9 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
@@ -142,26 +162,26 @@ export const MonthStatsCard = ({
                 label={translate("panel.monthStats.expensesByDescription", "Expenses by Description")}
                 total={totals.EXPENSE}
                 segments={byType.EXPENSE}
-                colorByDescription={colorByDescription}
+                colorByKey={colorByKey}
                 currencyFormat={currencyFormat}
               />
               <DistributionRow
                 label={translate("panel.monthStats.incomeByDescription", "Income by Description")}
                 total={totals.INCOME}
                 segments={byType.INCOME}
-                colorByDescription={colorByDescription}
+                colorByKey={colorByKey}
                 currencyFormat={currencyFormat}
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3">
-              {descriptions.map((description) => (
-                <span key={description} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              {legendItems.map((item) => (
+                <span key={item.key} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span
                     className="size-2.5 shrink-0 rounded-xs"
-                    style={{ backgroundColor: colorByDescription.get(description) }}
+                    style={{ backgroundColor: colorByKey.get(item.key) }}
                   />
-                  {description}
+                  {item.label}
                 </span>
               ))}
             </div>

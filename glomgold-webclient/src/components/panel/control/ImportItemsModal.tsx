@@ -5,7 +5,6 @@ import { ChevronLeft, ChevronRight, Loader2, Upload } from "lucide-react";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../../ui/dialog";
-import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
@@ -325,9 +324,8 @@ export const ImportItemsModal = ({
                       ))}
                     </SelectContent>
                   </Select>
-                  <Input value={dateFormat} onChange={(event) => setDateFormat(event.target.value)} placeholder="yyyy-MM-dd" />
                 </div>
-                <div className="flex items-end">
+                <div className="flex items-center md:h-11 md:self-end">
                   <label htmlFor="import-has-header" className="flex items-center gap-2 text-sm">
                     <Checkbox
                       id="import-has-header"
@@ -344,7 +342,7 @@ export const ImportItemsModal = ({
                   <div key={field} className="flex flex-col gap-1">
                     <Label>{label}</Label>
                     <Select value={mapping[field] ?? ""} onValueChange={setMapField(field)}>
-                      <SelectTrigger data-testid={testId}>
+                      <SelectTrigger className="w-full" data-testid={testId}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -367,92 +365,92 @@ export const ImportItemsModal = ({
             </p>
           )}
 
-          {previewLoading ? (
-            <Loader2 className="size-5 animate-spin" />
-          ) : (
-            <>
-              <div
-                ref={previewScrollRef}
-                className="max-h-72 min-w-0 max-w-full overflow-auto rounded-md border [&_[data-slot=table-container]]:overflow-visible"
-                data-testid="import-preview-table-scroll"
-              >
-                <Table className="w-full min-w-[640px] table-fixed">
-                  <TableHeader className="sticky top-0 z-20 bg-card">
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>{translate("panel.items.column.description", "Description")}</TableHead>
-                      <TableHead className="w-24">{translate("panel.items.column.value", "Value")}</TableHead>
-                      <TableHead className="w-24">{translate("panel.items.column.type", "Type")}</TableHead>
-                      <TableHead className="w-24">{translate("panel.items.importColumn.period", "Period")}</TableHead>
-                      <TableHead className="w-56">{translate("panel.items.importColumn.status", "Status")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visiblePreviewRows.map((row, index) => (
-                      <TableRow key={`${previewPageStart + index}`}>
-                        <TableCell className="max-w-0">
-                          <TruncatedText text={row.description ?? ""} />
-                        </TableCell>
-                        <TableCell className="tabular-nums">
-                          {row.value == null ? "" : currencyFormat(row.value)}
-                        </TableCell>
-                        <TableCell>{row.itemType}</TableCell>
-                        <TableCell>{row.period}</TableCell>
-                        <TableCell className={`max-w-0 ${row.valid ? "text-green-600" : "text-destructive"}`}>
-                          <TruncatedText
-                            text={
-                              row.valid ? "OK" : (row.error || translate("panel.items.importColumn.invalid", "Invalid"))
-                            }
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+          <div
+            ref={previewScrollRef}
+            className="h-72 min-w-0 max-w-full overflow-auto rounded-md border [&_[data-slot=table-container]]:overflow-visible"
+            data-testid="import-preview-table-scroll"
+          >
+            {previewLoading ? (
+              <div className="flex h-full items-center justify-center" data-testid="import-preview-loading">
+                <Loader2 className="size-5 animate-spin" />
               </div>
+            ) : (
+              <Table className="w-full min-w-[640px] table-fixed">
+                <TableHeader className="sticky top-0 z-20 bg-card">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>{translate("panel.items.column.description", "Description")}</TableHead>
+                    <TableHead className="w-24">{translate("panel.items.column.value", "Value")}</TableHead>
+                    <TableHead className="w-24">{translate("panel.items.column.type", "Type")}</TableHead>
+                    <TableHead className="w-24">{translate("panel.items.importColumn.period", "Period")}</TableHead>
+                    <TableHead className="w-56">{translate("panel.items.importColumn.status", "Status")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visiblePreviewRows.map((row, index) => (
+                    <TableRow key={`${previewPageStart + index}`}>
+                      <TableCell className="max-w-0">
+                        <TruncatedText text={row.description ?? ""} />
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {row.value == null ? "" : currencyFormat(row.value)}
+                      </TableCell>
+                      <TableCell>{row.itemType}</TableCell>
+                      <TableCell>{row.period}</TableCell>
+                      <TableCell className={`max-w-0 ${row.valid ? "text-green-600" : "text-destructive"}`}>
+                        <TruncatedText
+                          text={
+                            row.valid ? "OK" : (row.error || translate("panel.items.importColumn.invalid", "Invalid"))
+                          }
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
 
-              {totalPreviewRows > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2" data-testid="import-preview-pagination">
-                  <p className="text-xs text-muted-foreground">
-                    {translate(
-                      "panel.items.importPageRange",
-                      { from: previewPageStart + 1, to: previewPageEnd, total: totalPreviewRows },
-                      "{from}–{to} of {total} rows"
-                    )}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {translate(
-                        "panel.items.importPage",
-                        { page: currentPreviewPage, total: totalPreviewPages },
-                        "Page {page} of {total}"
-                      )}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      data-testid="import-preview-prev"
-                      disabled={currentPreviewPage <= 1}
-                      onClick={() => goToPreviewPage(currentPreviewPage - 1)}
-                    >
-                      <ChevronLeft className="size-4" />
-                      {translate("panel.items.importPrevPage", "Previous")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      data-testid="import-preview-next"
-                      disabled={currentPreviewPage >= totalPreviewPages}
-                      onClick={() => goToPreviewPage(currentPreviewPage + 1)}
-                    >
-                      {translate("panel.items.importNextPage", "Next")}
-                      <ChevronRight className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
+          {!previewLoading && totalPreviewRows > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2" data-testid="import-preview-pagination">
+              <p className="text-xs text-muted-foreground">
+                {translate(
+                  "panel.items.importPageRange",
+                  { from: previewPageStart + 1, to: previewPageEnd, total: totalPreviewRows },
+                  "{from}–{to} of {total} rows"
+                )}
+              </p>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {translate(
+                    "panel.items.importPage",
+                    { page: currentPreviewPage, total: totalPreviewPages },
+                    "Page {page} of {total}"
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="import-preview-prev"
+                  disabled={currentPreviewPage <= 1}
+                  onClick={() => goToPreviewPage(currentPreviewPage - 1)}
+                >
+                  <ChevronLeft className="size-4" />
+                  {translate("panel.items.importPrevPage", "Previous")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="import-preview-next"
+                  disabled={currentPreviewPage >= totalPreviewPages}
+                  onClick={() => goToPreviewPage(currentPreviewPage + 1)}
+                >
+                  {translate("panel.items.importNextPage", "Next")}
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
+            </div>
           )}
         </div>
 

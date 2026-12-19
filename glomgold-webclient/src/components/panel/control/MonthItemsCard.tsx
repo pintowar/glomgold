@@ -10,7 +10,9 @@ import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { CategoryBadge } from "../../common/CategoryBadge";
 import { ConfirmDeleteButton } from "../../common/ConfirmDeleteButton";
+import { ItemTypeIcon } from "../../common/ItemTypeIcon";
 import { SelectInput } from "../../common/form-fields";
 import { ITEM_TYPES, PANEL_URLS, type ItemType } from "../../../constants";
 import { useCurrencyFormat } from "../../../hooks/useCurrencyFormat";
@@ -313,24 +315,20 @@ export const MonthItemsCard = ({
             </Select>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">
-                {translate("panel.items.minValue", "Min")} {symbol}
-              </span>
+              <span className="text-xs text-muted-foreground">{symbol}</span>
               <Input
                 type="number"
                 step="any"
                 min={0}
                 className="w-24"
-                placeholder="0"
+                placeholder={translate("panel.items.minValue", "Min")}
                 aria-label={translate("panel.items.minValue", "Min")}
                 value={minValue}
                 onChange={(event) => setMinValue(event.target.value)}
               />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">
-                {translate("panel.items.maxValue", "Max")} {symbol}
-              </span>
+              <span className="text-xs text-muted-foreground">{symbol}</span>
               <Input
                 type="number"
                 step="any"
@@ -525,29 +523,25 @@ export const MonthItemsCard = ({
                       <>
                         <TableCell className="font-medium">{item.description}</TableCell>
                         <TableCell>
-                          <Badge
-                            variant={isIncome ? "default" : "outline"}
-                            className={isIncome ? "bg-[#FCBB00] text-[#2E2E2E]" : "text-foreground"}
-                          >
-                            {translate(`panel.items.type.${item.itemType}`, item.itemType)}
-                          </Badge>
+                          <span title={translate(`panel.items.type.${item.itemType}`, item.itemType)}>
+                            <ItemTypeIcon type={item.itemType} />
+                          </span>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {category?.name ?? translate("panel.items.noCategory", "No category")}
+                        <TableCell>
+                          <CategoryBadge category={category} />
                         </TableCell>
                         <TableCell
-                          className={`text-right font-bold tabular-nums ${isIncome ? "text-[#FCBB00]" : "text-foreground"}`}
+                          className={`text-right font-bold tabular-nums ${isIncome ? "text-green-600" : "text-red-600"}`}
                         >
                           {isIncome ? "+" : "-"}
                           {currencyFormat(Math.abs(item.value))}
                         </TableCell>
                         <TableCell>
-                          <div className="flex justify-end gap-1">
+                          <div className="flex justify-end gap-2">
                             <Button
                               data-testid="item-edit"
                               variant="outline"
                               size="icon"
-                              className="size-9"
                               disabled={editingKey !== null}
                               onClick={() => startEdit(item)}
                             >
@@ -557,12 +551,7 @@ export const MonthItemsCard = ({
                               title={translate("panel.items.confirmDelete", "Sure to delete?")}
                               onConfirm={() => deleteItem(item)}
                             >
-                              <Button
-                                data-testid="item-delete"
-                                variant="outline"
-                                size="icon"
-                                className="size-9 hover:border-destructive hover:text-destructive"
-                              >
+                              <Button data-testid="item-delete" variant="destructive" size="icon">
                                 <Trash className="size-4" />
                               </Button>
                             </ConfirmDeleteButton>

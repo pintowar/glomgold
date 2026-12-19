@@ -131,6 +131,7 @@ const translations: Record<SupportedLang, Record<string, string>> = {
     "panel.monthStats.stackedDistribution": "Stacked Distribution",
     "panel.monthStats.expensesByDescription": "Expenses by Description",
     "panel.monthStats.incomeByDescription": "Income by Description",
+    "panel.monthStats.others": "Others",
     "panel.monthStats.empty": "No transactions to display.",
     // month items
     "panel.items.title": "Month Items",
@@ -365,6 +366,7 @@ const translations: Record<SupportedLang, Record<string, string>> = {
     "panel.monthStats.stackedDistribution": "Distribuição Empilhada",
     "panel.monthStats.expensesByDescription": "Despesas por Descrição",
     "panel.monthStats.incomeByDescription": "Receitas por Descrição",
+    "panel.monthStats.others": "Outros",
     "panel.monthStats.empty": "Nenhuma transação para exibir.",
     "panel.items.title": "Itens do Mês",
     "panel.items.column.description": "Descrição",
