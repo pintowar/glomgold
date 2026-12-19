@@ -47,5 +47,5 @@ class ItemController(
 
     private suspend fun owned(dto: ItemCommand): Boolean =
         accountRepository.findByIdAndUserId(dto.accountId, dto.userId) != null &&
-                (dto.categoryId == null || categoryRepository.findByIdAndUserId(dto.categoryId, dto.userId) != null)
+            (dto.categoryId == null || categoryRepository.findByIdAndUserId(dto.categoryId, dto.userId) != null)
 }
