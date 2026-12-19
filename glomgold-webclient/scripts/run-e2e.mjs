@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * One-command orchestration for the real-backend Playwright suite.
+ * One-command orchestration for the Playwright e2e suite.
  *
  * 1. Starts a disposable PostgreSQL container via Testcontainers (fresh database + deterministic dev seed).
  * 2. Lets Playwright start the Micronaut backend with the `dev` profile and Vite.
@@ -56,7 +56,7 @@ const startPostgres = async () => {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Could not start disposable PostgreSQL (${DB_IMAGE}). Docker is required for \`npm run e2e:real\`: ${message}`
+      `Could not start disposable PostgreSQL (${DB_IMAGE}). Docker is required for \`npm run e2e\`: ${message}`
     );
   }
 };
@@ -88,12 +88,12 @@ const runPlaywright = (env, args) =>
 const buildNativeBackend = () =>
   new Promise((resolve) => {
     if (process.env.E2E_NATIVE_BACKEND_PREBUILT === "true") {
-      console.log("[e2e:real] native backend already built by Gradle");
+      console.log("[e2e] native backend already built by Gradle");
       resolve(0);
       return;
     }
 
-    console.log("[e2e:real] building native backend with GraalVM...");
+    console.log("[e2e] building native backend with GraalVM...");
     const child = spawn(GRADLEW, ["-p", "..", ":glomgold-webserver:nativeCompile", "--console=plain"], {
       cwd: process.cwd(),
       env: process.env,
@@ -125,13 +125,13 @@ const main = async () => {
       throw new Error(`native backend build failed with exit code ${nativeBuildExitCode}`);
     }
 
-    console.log(`[e2e:real] starting disposable PostgreSQL (${DB_IMAGE}) via Testcontainers...`);
+    console.log(`[e2e] starting disposable PostgreSQL (${DB_IMAGE}) via Testcontainers...`);
     container = await startPostgres();
     const pgHost = container.getHost();
     const pgPort = container.getPort();
     const backendPort = await pickBackendPort();
     console.log(
-      `[e2e:real] PostgreSQL ready on ${pgHost}:${pgPort} (db ${container.getDatabase()}); backend will listen on :${backendPort}`
+      `[e2e] PostgreSQL ready on ${pgHost}:${pgPort} (db ${container.getDatabase()}); backend will listen on :${backendPort}`
     );
 
     const env = {
@@ -147,7 +147,7 @@ const main = async () => {
 
     exitCode = await runPlaywright(env, process.argv.slice(2));
   } catch (error) {
-    console.error(`[e2e:real] ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[e2e] ${error instanceof Error ? error.message : String(error)}`);
     exitCode = 1;
   } finally {
     if (container) {
@@ -155,11 +155,11 @@ const main = async () => {
         await container.stop({ remove: true, removeVolumes: true });
       } catch (error) {
         console.error(
-          `[e2e:real] failed to remove disposable PostgreSQL: ${error instanceof Error ? error.message : String(error)}`
+          `[e2e] failed to remove disposable PostgreSQL: ${error instanceof Error ? error.message : String(error)}`
         );
       }
     }
-    console.log(`[e2e:real] finished in ${Math.round((Date.now() - startedAt) / 1000)}s`);
+    console.log(`[e2e] finished in ${Math.round((Date.now() - startedAt) / 1000)}s`);
   }
   process.exit(exitCode);
 };

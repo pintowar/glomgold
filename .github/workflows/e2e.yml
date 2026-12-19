@@ -1,26 +1,22 @@
-name: Glomgold Real-Backend E2E
+name: Glomgold E2E
 
 on:
-  pull_request:
-    branches:
-      - master
-      - develop
-  merge_group:
   workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Called by the develop workflow (release/** pushes) and the master workflow,
-# so the group must stay distinct from the callers' own concurrency groups.
+# Called by the CI workflow (pull requests to master/develop, merge groups,
+# release/** pushes/dispatches) and the release workflow, so the group must stay
+# distinct from the callers' own concurrency groups.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   e2e:
-    name: Real-backend e2e
+    name: E2E tests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -43,7 +39,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-playwright-
 
-      - name: Run real-backend e2e suite
+      - name: Run E2E suite
         run: ./gradlew :glomgold-webclient:e2e
 
       - name: Upload Playwright report and traces

@@ -64,8 +64,8 @@
   "scripts": {
     "build": "tsc && refine build",
     "dev": "refine dev",
-    "e2e:real": "node scripts/run-e2e-real.mjs",
-    "e2e:ui": "node scripts/run-e2e-real.mjs --ui",
+    "e2e": "node scripts/run-e2e.mjs",
+    "e2e:ui": "node scripts/run-e2e.mjs --ui",
     "lint": "biome lint ./src ./e2e",
     "lint:fix": "biome lint --write ./src ./e2e",
     "refine": "refine",

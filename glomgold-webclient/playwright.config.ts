@@ -20,13 +20,13 @@ const nativeBackend =
   );
 
 /**
- * Real-backend suite: drives the SPA against the actual Micronaut backend and
- * a disposable PostgreSQL database. Use `npm run e2e:real` so the database is
- * started, seeded and torn down automatically.
+ * E2E suite: drives the SPA against the Micronaut backend and a disposable
+ * PostgreSQL database. Use `npm run e2e` so the database is started, seeded and
+ * torn down automatically.
  */
 export default defineConfig({
   testDir: "./e2e",
-  // Real mode shares one seeded database, so tests must not mutate concurrently.
+  // The suite shares one seeded database, so tests must not mutate concurrently.
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
