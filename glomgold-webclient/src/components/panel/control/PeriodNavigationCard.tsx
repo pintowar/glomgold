@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { MonthPicker } from "../../common/period-pickers";
 import { Button } from "../../ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "../../ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import type { IAccount } from "../../../interfaces";
 
@@ -17,6 +16,7 @@ interface PeriodNavigationCardProps {
   onAccountChange?: (accountId: number) => void;
 }
 
+/** Compact period/account toolbar shown above the monthly summary. */
 export const PeriodNavigationCard = ({
   value,
   onValueChange,
@@ -29,12 +29,42 @@ export const PeriodNavigationCard = ({
   const shift = (months: number) => onValueChange(dayjs(value, "YYYY-MM").add(months, "month").format("YYYY-MM"));
 
   return (
-    <Card className="h-full">
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-base">{translate("panel.periodNavigation.title", "Period Navigation")}</CardTitle>
-        {accounts && accounts.length > 0 && (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-1 rounded-md border bg-card p-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-9"
+          data-testid="navigate-left"
+          aria-label={translate("panel.periodNavigation.previous", "Previous month")}
+          onClick={() => shift(-1)}
+        >
+          <ChevronLeft className="size-4" />
+        </Button>
+        <div className="[&_button]:h-9 [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-2 [&_button]:shadow-none [&_button]:text-sm">
+          <MonthPicker value={value} onChange={onValueChange} locale={locale} />
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-9"
+          data-testid="navigate-right"
+          aria-label={translate("panel.periodNavigation.next", "Next month")}
+          onClick={() => shift(1)}
+        >
+          <ChevronRight className="size-4" />
+        </Button>
+      </div>
+
+      {accounts && accounts.length > 0 && (
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-muted-foreground">{translate("panel.account.label", "Account")}</span>
           <Select value={accountId == null ? undefined : `${accountId}`} onValueChange={(next) => onAccountChange?.(Number(next))}>
-            <SelectTrigger className="w-[160px]" data-testid="account-filter">
+            <SelectTrigger
+              className="h-11 w-[220px]"
+              data-testid="account-filter"
+              aria-label={translate("panel.account.label", "Account")}
+            >
               <SelectValue placeholder={translate("panel.account.label", "Account")} />
             </SelectTrigger>
             <SelectContent>
@@ -45,17 +75,8 @@ export const PeriodNavigationCard = ({
               ))}
             </SelectContent>
           </Select>
-        )}
-      </CardHeader>
-      <CardContent className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" data-testid="navigate-left" onClick={() => shift(-1)}>
-          <ChevronLeft className="size-4" />
-        </Button>
-        <Button variant="ghost" size="icon" data-testid="navigate-right" onClick={() => shift(1)}>
-          <ChevronRight className="size-4" />
-        </Button>
-        <MonthPicker value={value} onChange={onValueChange} locale={locale} />
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </div>
   );
 };

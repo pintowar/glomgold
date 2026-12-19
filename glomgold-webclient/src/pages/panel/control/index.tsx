@@ -25,7 +25,15 @@ const PERIOD_PARAM = "period";
 const DESC_PARAM = "desc";
 const ACCOUNT_PARAM = "account";
 
-const EMPTY_SUMMARY: ISummary = { expense: 0, income: 0, balance: 0 };
+const toFiniteNumber = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : 0;
+
+/** The API returns nullable/null-omitted sums for periods without items. */
+const normalizeSummary = (summary?: Partial<ISummary> | null): ISummary => ({
+  expense: toFiniteNumber(summary?.expense),
+  income: toFiniteNumber(summary?.income),
+  balance: toFiniteNumber(summary?.balance),
+});
 
 export const ControlPanel = () => {
   const { locale, currency, symbol } = useIdentityDefaults();
@@ -42,6 +50,11 @@ export const ControlPanel = () => {
     return accounts.length > 0 ? accounts[0].id : undefined;
   }, [accountParam, accounts]);
 
+  const accountName = useMemo(
+    () => accounts.find((account) => account.id === accountId)?.name,
+    [accounts, accountId]
+  );
+
   const formattedPeriod = useMemo(() => dayjs(period, PERIOD_FORMAT).format(PERIOD_FORMAT), [period]);
 
   const {
@@ -56,6 +69,9 @@ export const ControlPanel = () => {
       queryKey: [PANEL_QUERY_KEYS.control, formattedPeriod, accountId],
     },
   });
+
+  const totalSummary = useMemo(() => normalizeSummary(result?.data?.total), [result?.data?.total]);
+  const diffSummary = useMemo(() => normalizeSummary(result?.data?.diff), [result?.data?.diff]);
 
   const tableData = useMemo<PanelItem[]>(
     () =>
@@ -84,40 +100,48 @@ export const ControlPanel = () => {
   );
 
   return (
-    <div className="relative flex flex-col gap-6">
+    <div className="relative flex min-w-0 flex-col gap-6">
       {isLoading && (
         <div className="absolute inset-0 z-10 flex items-start justify-center bg-background/60 pt-24">
           <Loader2 className="size-6 animate-spin" />
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <PeriodNavigationCard
-          value={formattedPeriod}
-          onValueChange={onCurrentPeriodChange}
-          locale={locale}
-          accounts={accounts}
-          accountId={accountId}
-          onAccountChange={onAccountChange}
-        />
-        <PeriodSummaryCard
-          total={result?.data?.total ?? EMPTY_SUMMARY}
-          difference={result?.data?.diff ?? EMPTY_SUMMARY}
-          locale={locale}
-          symbol={symbol}
-        />
+
+      <PeriodNavigationCard
+        value={formattedPeriod}
+        onValueChange={onCurrentPeriodChange}
+        locale={locale}
+        accounts={accounts}
+        accountId={accountId}
+        onAccountChange={onAccountChange}
+      />
+
+      <div className="grid min-w-0 gap-6 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-5">
+          <PeriodSummaryCard
+            total={totalSummary}
+            difference={diffSummary}
+            locale={locale}
+            currency={currency}
+            transactionCount={tableData.length}
+            accountName={accountName}
+          />
+        </div>
+        <div className="min-w-0 lg:col-span-7">
+          <MonthStatsCard tableData={result?.data?.stats ?? []} locale={locale} currency={currency} />
+        </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <MonthItemsCard
-          formattedPeriod={formattedPeriod}
-          accountId={accountId}
-          initialSearch={desc}
-          onSearchChange={onDescChange}
-          tableData={tableData}
-          locale={locale}
-          currency={currency}
-        />
-        <MonthStatsCard tableData={result?.data?.stats ?? []} locale={locale} currency={currency} />
-      </div>
+
+      <MonthItemsCard
+        formattedPeriod={formattedPeriod}
+        accountId={accountId}
+        initialSearch={desc}
+        onSearchChange={onDescChange}
+        tableData={tableData}
+        locale={locale}
+        currency={currency}
+        symbol={symbol}
+      />
     </div>
   );
 };

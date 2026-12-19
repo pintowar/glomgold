@@ -64,7 +64,7 @@ export const AppSidebar = () => {
       items: [
         {
           to: "/panel",
-          label: translate("header.menu.panel", "Panel"),
+          label: translate("header.menu.monthlyTransactions", "Monthly Transactions"),
           icon: Calculator,
           exact: true,
         },

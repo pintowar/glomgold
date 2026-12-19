@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNotification, useTranslate } from "@refinedev/core";
-import { Loader2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Upload } from "lucide-react";
 
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
@@ -9,7 +9,10 @@ import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import { PANEL_QUERY_KEYS, PANEL_URLS } from "../../../constants";
+import { cn } from "../../../lib/utils";
+import { useCurrencyFormat } from "../../../hooks/useCurrencyFormat";
 import { usePanelInvalidate } from "../../../hooks/usePanelInvalidate";
 import { request } from "../../../providers/http";
 import { errorPayload, successPayload } from "../../../utils/notify";
@@ -19,11 +22,14 @@ interface ImportItemsModalProps {
   open: boolean;
   formattedPeriod: string;
   accountId?: number;
+  locale: string;
+  currency: string;
   onClose: () => void;
   onImported?: (periods: string[]) => void;
 }
 
 const DATE_FORMAT_PRESETS = ["yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy", "yyyyMMdd"];
+const PREVIEW_PAGE_SIZE = 20;
 const SEPARATOR_OPTIONS = [
   { value: ",", label: "Comma (,)" },
   { value: ";", label: "Semicolon (;)" },
@@ -44,11 +50,53 @@ const defaultMapping = (headers: string[]): CsvColumnMapping => ({
 const isEmptyMapping = (mapping: CsvColumnMapping): boolean =>
   !mapping.description && !mapping.value && !mapping.itemType && !mapping.date;
 
-export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, onImported }: ImportItemsModalProps) => {
+const TruncatedText = ({ text, className }: { text: string; className?: string }) => {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [isTruncated, setIsTruncated] = useState(false);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const update = () => setIsTruncated(element.scrollWidth > element.clientWidth + 1);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text]);
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span ref={ref} className={cn("block truncate", className)}>
+          {text}
+        </span>
+      </TooltipTrigger>
+      {isTruncated && (
+        <TooltipContent className="max-w-sm whitespace-normal break-words border border-primary/40 bg-card text-card-foreground">
+          {text}
+        </TooltipContent>
+      )}
+    </Tooltip>
+  );
+};
+
+export const ImportItemsModal = ({
+  open,
+  formattedPeriod,
+  accountId,
+  locale,
+  currency,
+  onClose,
+  onImported,
+}: ImportItemsModalProps) => {
   const translate = useTranslate();
   const { open: notify } = useNotification();
   const invalidatePanel = usePanelInvalidate();
+  const currencyFormat = useCurrencyFormat(locale, currency);
   const fileInput = useRef<HTMLInputElement>(null);
+  const previewScrollRef = useRef<HTMLDivElement>(null);
 
   const [file, setFile] = useState<File | null>(null);
   const [separator, setSeparator] = useState(",");
@@ -58,6 +106,7 @@ export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, on
   const [preview, setPreview] = useState<ImportPreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const [previewPage, setPreviewPage] = useState(1);
 
   const reset = useCallback(() => {
     setFile(null);
@@ -66,6 +115,7 @@ export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, on
     setHasHeader(true);
     setMapping({});
     setPreview(null);
+    setPreviewPage(1);
   }, []);
 
   const handleClose = useCallback(() => {
@@ -104,6 +154,7 @@ export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, on
           });
           if (cancelled) return;
           setPreview(data);
+          setPreviewPage(1);
           if (isEmptyMapping(mapping) && data.headers.length > 0 && data.origin !== "OFX") {
             const auto = defaultMapping(data.headers);
             if (!isEmptyMapping(auto)) setMapping((prev) => (isEmptyMapping(prev) ? auto : prev));
@@ -129,7 +180,20 @@ export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, on
     ];
   }, [preview]);
 
-  const validCount = useMemo(() => preview?.rows.filter((row) => row.valid).length ?? 0, [preview]);
+  const previewRows = useMemo(() => preview?.rows ?? [], [preview]);
+  const totalPreviewRows = previewRows.length;
+  const totalPreviewPages = Math.max(1, Math.ceil(totalPreviewRows / PREVIEW_PAGE_SIZE));
+  const currentPreviewPage = Math.min(previewPage, totalPreviewPages);
+  const previewPageStart = (currentPreviewPage - 1) * PREVIEW_PAGE_SIZE;
+  const visiblePreviewRows = previewRows.slice(previewPageStart, previewPageStart + PREVIEW_PAGE_SIZE);
+  const previewPageEnd = Math.min(previewPageStart + PREVIEW_PAGE_SIZE, totalPreviewRows);
+
+  const goToPreviewPage = (page: number) => {
+    setPreviewPage(page);
+    previewScrollRef.current?.scrollTo({ top: 0 });
+  };
+
+  const validCount = useMemo(() => previewRows.filter((row) => row.valid).length, [previewRows]);
   const periodSummary = useMemo(
     () =>
       Object.entries(preview?.periodGroups ?? {})
@@ -183,12 +247,15 @@ export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, on
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : handleClose())}>
-      <DialogContent className="max-w-4xl" data-testid="import-items-modal">
+      <DialogContent
+        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-4xl"
+        data-testid="import-items-modal"
+      >
         <DialogHeader>
           <DialogTitle>{translate("panel.items.importTitle", "Import Items")}</DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           <p className="text-sm text-muted-foreground">
             {translate("panel.items.importHint", "Upload a CSV or OFX file. Dates in the file decide the target month.")}
           </p>
@@ -201,6 +268,7 @@ export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, on
             onChange={(event) => {
               setFile(event.target.files?.[0] ?? null);
               setPreview(null);
+              setPreviewPage(1);
             }}
           />
           <div className="flex items-center gap-3">
@@ -216,6 +284,7 @@ export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, on
                 onClick={() => {
                   setFile(null);
                   setPreview(null);
+                  setPreviewPage(1);
                   if (fileInput.current) fileInput.current.value = "";
                 }}
               >
@@ -301,30 +370,89 @@ export const ImportItemsModal = ({ open, formattedPeriod, accountId, onClose, on
           {previewLoading ? (
             <Loader2 className="size-5 animate-spin" />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{translate("panel.items.column.description", "Description")}</TableHead>
-                  <TableHead className="w-24">{translate("panel.items.column.value", "Value")}</TableHead>
-                  <TableHead className="w-24">{translate("panel.items.column.type", "Type")}</TableHead>
-                  <TableHead className="w-24">{translate("panel.items.importColumn.period", "Period")}</TableHead>
-                  <TableHead className="w-56">{translate("panel.items.importColumn.status", "Status")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(preview?.rows ?? []).slice(0, 20).map((row, index) => (
-                  <TableRow key={`${index}`}>
-                    <TableCell>{row.description}</TableCell>
-                    <TableCell>{row.value}</TableCell>
-                    <TableCell>{row.itemType}</TableCell>
-                    <TableCell>{row.period}</TableCell>
-                    <TableCell className={row.valid ? "text-green-600" : "text-destructive"}>
-                      {row.valid ? "OK" : (row.error ?? translate("panel.items.importColumn.invalid", "Invalid"))}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <>
+              <div
+                ref={previewScrollRef}
+                className="max-h-72 min-w-0 max-w-full overflow-auto rounded-md border [&_[data-slot=table-container]]:overflow-visible"
+                data-testid="import-preview-table-scroll"
+              >
+                <Table className="w-full min-w-[640px] table-fixed">
+                  <TableHeader className="sticky top-0 z-20 bg-card">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>{translate("panel.items.column.description", "Description")}</TableHead>
+                      <TableHead className="w-24">{translate("panel.items.column.value", "Value")}</TableHead>
+                      <TableHead className="w-24">{translate("panel.items.column.type", "Type")}</TableHead>
+                      <TableHead className="w-24">{translate("panel.items.importColumn.period", "Period")}</TableHead>
+                      <TableHead className="w-56">{translate("panel.items.importColumn.status", "Status")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visiblePreviewRows.map((row, index) => (
+                      <TableRow key={`${previewPageStart + index}`}>
+                        <TableCell className="max-w-0">
+                          <TruncatedText text={row.description ?? ""} />
+                        </TableCell>
+                        <TableCell className="tabular-nums">
+                          {row.value == null ? "" : currencyFormat(row.value)}
+                        </TableCell>
+                        <TableCell>{row.itemType}</TableCell>
+                        <TableCell>{row.period}</TableCell>
+                        <TableCell className={`max-w-0 ${row.valid ? "text-green-600" : "text-destructive"}`}>
+                          <TruncatedText
+                            text={
+                              row.valid ? "OK" : (row.error || translate("panel.items.importColumn.invalid", "Invalid"))
+                            }
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {totalPreviewRows > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2" data-testid="import-preview-pagination">
+                  <p className="text-xs text-muted-foreground">
+                    {translate(
+                      "panel.items.importPageRange",
+                      { from: previewPageStart + 1, to: previewPageEnd, total: totalPreviewRows },
+                      "{from}–{to} of {total} rows"
+                    )}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {translate(
+                        "panel.items.importPage",
+                        { page: currentPreviewPage, total: totalPreviewPages },
+                        "Page {page} of {total}"
+                      )}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid="import-preview-prev"
+                      disabled={currentPreviewPage <= 1}
+                      onClick={() => goToPreviewPage(currentPreviewPage - 1)}
+                    >
+                      <ChevronLeft className="size-4" />
+                      {translate("panel.items.importPrevPage", "Previous")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid="import-preview-next"
+                      disabled={currentPreviewPage >= totalPreviewPages}
+                      onClick={() => goToPreviewPage(currentPreviewPage + 1)}
+                    >
+                      {translate("panel.items.importNextPage", "Next")}
+                      <ChevronRight className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 

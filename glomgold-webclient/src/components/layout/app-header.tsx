@@ -12,8 +12,8 @@ type TitleRule = {
 const titleRules: TitleRule[] = [
   {
     match: (pathname) => pathname === "/" || pathname === "/panel" || pathname === "/monthly-items",
-    key: "header.menu.panel",
-    fallback: "Panel",
+    key: "header.menu.monthlyTransactions",
+    fallback: "Monthly Transactions",
   },
   {
     match: (pathname) => pathname === "/panel/accounts",
@@ -132,7 +132,7 @@ export const AppHeader = () => {
   return (
     <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-sidebar/95 px-4 backdrop-blur">
       <SidebarTrigger className="md:hidden" />
-      <div className="flex min-w-0 flex-1 items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <h1 className="truncate text-[22px] leading-[1.25] font-normal tracking-tight">{title}</h1>
       </div>
     </header>
