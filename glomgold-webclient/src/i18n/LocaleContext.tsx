@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import "dayjs/locale/pt-br";
 import type { SupportedLang } from "./translations";
 import { persistLang, resolveInitialLang, toBcp47 } from "./locale";
+import { SESSION_CHANGED_EVENT } from "../utils/userPreferences";
 
 interface LocaleContextValue {
   lang: SupportedLang;
@@ -25,6 +26,14 @@ export const LocaleProvider: React.FC<React.PropsWithChildren> = ({ children }) 
       if (prev !== next) persistLang(next);
       return next;
     });
+  }, []);
+
+  // Reload the scoped preference when a user logs in, and reset to the browser
+  // default when the session is cleared so the next user starts clean.
+  useEffect(() => {
+    const syncLocale = () => setLangState(resolveInitialLang());
+    window.addEventListener(SESSION_CHANGED_EVENT, syncLocale);
+    return () => window.removeEventListener(SESSION_CHANGED_EVENT, syncLocale);
   }, []);
 
   useEffect(() => {

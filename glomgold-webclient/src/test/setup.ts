@@ -97,6 +97,7 @@ if (!("PointerEvent" in window)) {
 
 // Radix primitives rely on pointer capture and scrolling APIs missing from jsdom.
 Element.prototype.scrollIntoView = vi.fn();
+if (!Element.prototype.scrollTo) Element.prototype.scrollTo = vi.fn();
 Element.prototype.hasPointerCapture = vi.fn(() => false);
 Element.prototype.setPointerCapture = vi.fn();
 Element.prototype.releasePointerCapture = vi.fn();

@@ -9,8 +9,8 @@ export const AppLayout = ({ children }: PropsWithChildren) => (
     <AppSidebar />
     <SidebarInset>
       <AppHeader />
-      <main className="flex flex-1 flex-col gap-6 p-4 lg:p-6">{children}</main>
-      <footer className="py-4 text-center text-xs text-muted-foreground">
+      <main className="flex flex-1 flex-col gap-6 p-4 lg:p-8">{children}</main>
+      <footer className="mt-6 border-t border-border py-4 text-center text-xs text-muted-foreground">
         Glomgold ©{new Date().getFullYear()} Created by pintowar
       </footer>
     </SidebarInset>

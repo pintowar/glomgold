@@ -115,7 +115,7 @@ export const CategoryDeleteDialog = ({
             onClick={confirm}
             disabled={query.isLoading || (itemCount > 0 && target == null)}
           >
-            {translate("buttons.save", "Save")}
+            {translate("buttons.delete", "Delete")}
           </Button>
         </DialogFooter>
       </DialogContent>

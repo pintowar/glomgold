@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageActions } from "@/components/common/PageActions";
 import { CreateButton } from "@/components/refine-ui/buttons/create";
 import { ResourceActions } from "@/components/common/ResourceActions";
 import { SelectInput, TextInput } from "@/components/common/form-fields";
@@ -63,6 +63,7 @@ export const CategoryGroupList = () => {
   const table = useTable<ICategoryGroup>({
     refineCoreProps: { resource: "category-groups", syncWithLocation: true },
     columns,
+    initialState: { columnPinning: { right: ["actions"] } },
   });
 
   const onSearch = ({ name, userId }: FilterValues) =>
@@ -72,9 +73,9 @@ export const CategoryGroupList = () => {
     ]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title={translate("category-groups.category-groups", "Category Groups")} actions={<CreateButton />} />
-      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+    <div className="flex min-w-0 flex-col gap-4">
+      <PageActions actions={<CreateButton />} />
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card>
           <CardContent>
             <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSearch)}>

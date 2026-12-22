@@ -97,7 +97,6 @@ describe("admin list pages", () => {
   it("renders accounts with filter form and rows", async () => {
     renderWithProviders(<AccountList />, { api: adminApi(), route: "/admin/accounts" });
 
-    expect(screen.getByRole("heading", { name: "Accounts" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "User" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Type" })).toBeInTheDocument();
     expect(screen.getByLabelText("Currency")).toBeInTheDocument();
@@ -132,7 +131,6 @@ describe("admin list pages", () => {
   it("renders categories with filter form and rows", async () => {
     renderWithProviders(<CategoryList />, { api: adminApi(), route: "/admin/categories" });
 
-    expect(screen.getByRole("heading", { name: "Categories" })).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Group" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "User" })).toBeInTheDocument();
@@ -149,7 +147,6 @@ describe("admin list pages", () => {
       route: "/admin/category-groups",
     });
 
-    expect(screen.getByRole("heading", { name: "Category Groups" })).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "User" })).toBeInTheDocument();
 
@@ -161,11 +158,11 @@ describe("admin list pages", () => {
   it("renders items with filter form, import button and rows", async () => {
     renderWithProviders(<ItemList />, { api: adminApi(), route: "/admin/items" });
 
-    expect(screen.getByRole("heading", { name: "Items" })).toBeInTheDocument();
     expect(screen.getByLabelText("Description")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "User" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Account" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Origin" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create" })).toHaveAttribute("href", "#/admin/items/create");
     expect(screen.getByRole("button", { name: "Import" })).toBeInTheDocument();
 
     const table = await screen.findByRole("table");
@@ -176,8 +173,6 @@ describe("admin list pages", () => {
 
   it("renders users with rows", async () => {
     renderWithProviders(<UserList />, { api: adminApi(), route: "/admin/users" });
-
-    expect(screen.getByRole("heading", { name: "Users" })).toBeInTheDocument();
 
     const table = await screen.findByRole("table");
     await waitFor(() => expect(within(table).getByText("Donald")).toBeInTheDocument());
@@ -194,7 +189,6 @@ describe("admin create pages", () => {
       route: "/admin/accounts/create",
     });
 
-    expect(screen.getByRole("heading", { name: "New Account" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/accounts");
 
     await userEventSetup.type(screen.getByLabelText("Name"), "Savings");
@@ -222,7 +216,7 @@ describe("admin create pages", () => {
       route: "/admin/categories/create",
     });
 
-    expect(screen.getByRole("heading", { name: "New Category" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/categories");
     expect(screen.getByLabelText("Color")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Group" })).toBeInTheDocument());
 
@@ -236,7 +230,7 @@ describe("admin create pages", () => {
       route: "/admin/category-groups/create",
     });
 
-    expect(screen.getByRole("heading", { name: "New Group" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/category-groups");
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getByLabelText("Color")).toBeInTheDocument();
     expect(screen.getByLabelText("Position")).toBeInTheDocument();
@@ -246,7 +240,7 @@ describe("admin create pages", () => {
   it("renders the item create form", async () => {
     renderWithProviders(<ItemCreate />, { api: adminApi(), route: "/admin/items/create" });
 
-    expect(screen.getByRole("heading", { name: "New Item" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/items");
     expect(screen.getByRole("combobox", { name: "Type" })).toBeInTheDocument();
     expect(screen.getByLabelText("Description")).toBeInTheDocument();
     expect(screen.getByLabelText("Value")).toBeInTheDocument();
@@ -260,7 +254,7 @@ describe("admin create pages", () => {
   it("renders the user create form with loaded locale and timezone options", async () => {
     renderWithProviders(<UserCreate />, { api: adminApi(), route: "/admin/users/create" });
 
-    expect(screen.getByRole("heading", { name: "New User" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/users");
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getByLabelText("Username")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
@@ -281,7 +275,7 @@ describe("admin edit pages", () => {
       route: "/admin/accounts/edit/1",
     });
 
-    expect(screen.getByRole("heading", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/accounts");
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Checking"));
     expect(screen.getByLabelText("Currency")).toHaveValue("USD");
     expect(screen.getByRole("combobox", { name: "User" })).toBeDisabled();
@@ -293,7 +287,7 @@ describe("admin edit pages", () => {
       route: "/admin/categories/edit/1",
     });
 
-    expect(screen.getByRole("heading", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/categories");
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Food"));
     expect(screen.getByRole("combobox", { name: "User" })).toBeDisabled();
   });
@@ -304,7 +298,7 @@ describe("admin edit pages", () => {
       route: "/admin/category-groups/edit/1",
     });
 
-    expect(screen.getByRole("heading", { name: "Edit group" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/category-groups");
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Essentials"));
     expect(screen.getByLabelText("Position")).toHaveValue(0);
   });
@@ -315,7 +309,7 @@ describe("admin edit pages", () => {
       route: "/admin/items/edit/1",
     });
 
-    expect(screen.getByRole("heading", { name: "Edit Item" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/items");
     await waitFor(() => expect(screen.getByLabelText("Description")).toHaveValue("Lunch"));
     expect(screen.getByLabelText("Value")).toHaveValue(12.5);
   });
@@ -326,7 +320,7 @@ describe("admin edit pages", () => {
       route: "/admin/users/edit/1",
     });
 
-    expect(screen.getByRole("heading", { name: "Edit User" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "#/admin/users");
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Donald"));
     expect(screen.getByLabelText("Username")).toHaveValue("donald");
     expect(screen.getByLabelText("E-mail")).toHaveValue("donald@example.com");

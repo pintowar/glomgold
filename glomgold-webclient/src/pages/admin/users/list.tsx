@@ -5,7 +5,7 @@ import { useTranslate } from "@refinedev/core";
 
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { BoolField } from "@/components/common/BoolField";
-import { PageHeader } from "@/components/common/PageHeader";
+import { PageActions } from "@/components/common/PageActions";
 import { CreateButton } from "@/components/refine-ui/buttons/create";
 import { ResourceActions } from "@/components/common/ResourceActions";
 import type { IUser } from "@/interfaces";
@@ -45,11 +45,12 @@ export const UserList = () => {
   const table = useTable<IUser>({
     refineCoreProps: { resource: "users", syncWithLocation: true },
     columns,
+    initialState: { columnPinning: { right: ["actions"] } },
   });
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title={translate("users.users", "Users")} actions={<CreateButton />} />
+    <div className="flex min-w-0 flex-col gap-4">
+      <PageActions actions={<CreateButton />} />
       <DataTable table={table} />
     </div>
   );

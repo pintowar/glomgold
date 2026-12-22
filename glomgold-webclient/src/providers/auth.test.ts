@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryObserver } from "@tanstack/react-query";
 
 import { SESSION_KEY } from "../constants";
 import { errorJson, json, mockApi } from "../test/api";
 import { authProvider } from "./auth";
+import { ApiError } from "./http";
 import { queryClient } from "./queryClient";
 import type { SessionUser } from "./session";
 
@@ -22,6 +24,17 @@ const adminSession: SessionUser = { ...userSession, username: "admin", roles: ["
 const storedSession = (): SessionUser | null => {
   const raw = localStorage.getItem(SESSION_KEY);
   return raw ? (JSON.parse(raw) as SessionUser) : null;
+};
+
+const seedCachedUnauthorizedQuery = async (): Promise<void> => {
+  await queryClient
+    .prefetchQuery({
+      queryKey: ["data", "cached-panel-query"],
+      queryFn: () => Promise.reject(new ApiError(401, "Unauthorized")),
+      retry: false,
+    })
+    .catch(() => undefined);
+  expect(queryClient.getQueryCache().getAll()).toHaveLength(1);
 };
 
 describe("authProvider", () => {
@@ -68,6 +81,46 @@ describe("authProvider", () => {
     expect(JSON.parse(String(loginInit?.body))).toEqual({ username: "donald", password: "secret" });
   });
 
+  it("clears cached 401 queries on successful login so old errors cannot log out the new session", async () => {
+    await seedCachedUnauthorizedQuery();
+    mockApi([
+      { method: "POST", path: "/api/login", reply: json({}) },
+      { method: "GET", path: "/api/auth/me", reply: json(userSession) },
+    ]);
+
+    await expect(authProvider.login?.({ username: "donald", password: "secret" })).resolves.toEqual({
+      success: true,
+      redirectTo: "/panel",
+    });
+
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(storedSession()).toEqual(userSession);
+  });
+
+  it("keeps active auth queries subscribed across login so identity and locale keep updating", async () => {
+    const queryFn = vi.fn().mockResolvedValue(null);
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ["auth", "identity"],
+      queryFn,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+
+    mockApi([
+      { method: "POST", path: "/api/login", reply: json({}) },
+      { method: "GET", path: "/api/auth/me", reply: json(userSession) },
+    ]);
+    await authProvider.login?.({ username: "donald", password: "secret" });
+
+    const queries = queryClient.getQueryCache().getAll();
+    expect(queries).toHaveLength(1);
+    expect(queries[0]?.isActive()).toBe(true);
+
+    await queryClient.invalidateQueries({ queryKey: ["auth", "identity"] });
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
   it("redirects admins to /admin", async () => {
     mockApi([
       { method: "POST", path: "/api/login", reply: json({}) },
@@ -81,7 +134,7 @@ describe("authProvider", () => {
   });
 
   it("clears the session and translates the error on failed login", async () => {
-    localStorage.setItem("glomgold-locale", "pt-BR");
+    localStorage.setItem("glomgold-locale:3", "pt-BR");
     localStorage.setItem(SESSION_KEY, JSON.stringify(userSession));
     mockApi([
       { method: "POST", path: "/api/login", reply: errorJson(401) },
@@ -102,10 +155,12 @@ describe("authProvider", () => {
 
   it("logs out on the server and always clears the client session", async () => {
     localStorage.setItem(SESSION_KEY, JSON.stringify(userSession));
+    await seedCachedUnauthorizedQuery();
     mockApi([{ method: "POST", path: "/api/logout", reply: json({}) }]);
 
     await expect(authProvider.logout?.({})).resolves.toEqual({ success: true, redirectTo: "/login" });
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
 
     localStorage.setItem(SESSION_KEY, JSON.stringify(userSession));
     mockApi([{ method: "POST", path: "/api/logout", reply: errorJson(500) }]);
@@ -134,6 +189,7 @@ describe("authProvider", () => {
   it("logs out and preserves the current panel route on 401 errors", async () => {
     localStorage.setItem(SESSION_KEY, JSON.stringify(userSession));
     window.location.hash = "#/panel/yearly-report?period=2024";
+    await seedCachedUnauthorizedQuery();
 
     const error = { statusCode: 401 };
     const result = await authProvider.onError?.(error as never);
@@ -144,6 +200,7 @@ describe("authProvider", () => {
       error,
     });
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 
   it("ignores 401 errors when the session was already cleared", async () => {

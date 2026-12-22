@@ -1,6 +1,6 @@
+import { LOCALE_STORAGE_KEY } from "../constants";
 import type { SupportedLang } from "./translations";
-
-const LOCALE_STORAGE_KEY = "glomgold-locale";
+import { getStoredUserPreference, persistUserPreference } from "../utils/userPreferences";
 
 export const normalizeLang = (tag: string | undefined | null): SupportedLang => {
   const t = (tag ?? "").toLowerCase().replace("_", "-");
@@ -14,31 +14,22 @@ export const toBcp47 = (tag: string | undefined | null, fallback = "en-US"): str
   return fallback;
 };
 
+const resolveBrowserLang = (): SupportedLang =>
+  typeof window === "undefined" ? "en" : normalizeLang(window.navigator.language);
+
 export const resolveInitialLang = (): SupportedLang => {
-  try {
-    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored) return normalizeLang(stored);
-  } catch {
-    // ignore storage errors (private mode, SSR)
-  }
-  return normalizeLang(window.navigator.language);
+  const stored = getStoredUserPreference(LOCALE_STORAGE_KEY);
+  if (stored) return normalizeLang(stored);
+  return resolveBrowserLang();
 };
 
 export const persistLang = (lang: SupportedLang): void => {
-  try {
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, lang === "pt" ? "pt-BR" : "en-US");
-  } catch {
-    // ignore storage errors
-  }
+  persistUserPreference(LOCALE_STORAGE_KEY, lang === "pt" ? "pt-BR" : "en-US");
 };
 
 /** Non-React lookup (e.g. authProvider outside component tree). */
 export const getStoredLang = (): SupportedLang => {
-  try {
-    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored) return normalizeLang(stored);
-  } catch {
-    // ignore
-  }
-  return normalizeLang(typeof window !== "undefined" ? window.navigator.language : "en-US");
+  const stored = getStoredUserPreference(LOCALE_STORAGE_KEY);
+  if (stored) return normalizeLang(stored);
+  return resolveBrowserLang();
 };

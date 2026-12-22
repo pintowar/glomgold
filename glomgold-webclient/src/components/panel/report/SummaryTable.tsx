@@ -38,7 +38,7 @@ export const SummaryTable = ({
       const color = value > 0 ? INCOME_COLOR : EXPENSE_COLOR;
       const label = formatCurrency(Math.abs(value));
       return month && description ? (
-        <Link style={{ color }} to={`/panel?period=${year}-${`${month}`.padStart(2, "0")}&desc=${description}`}>
+        <Link style={{ color }} to={`/panel?period=${year}-${`${month}`.padStart(2, "0")}&desc=${encodeURIComponent(description)}`}>
           {label}
         </Link>
       ) : (

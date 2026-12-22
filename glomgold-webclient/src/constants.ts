@@ -1,5 +1,7 @@
 export const API_URL = "/api";
 export const SESSION_KEY = "glomgold-session";
+export const LOCALE_STORAGE_KEY = "glomgold-locale";
+export const USER_PREFERENCE_KEYS = [LOCALE_STORAGE_KEY] as const;
 export const DEFAULT_LOCALE = "en-US";
 export const DEFAULT_CURRENCY = "USD";
 export const DEFAULT_SYMBOL = "$";
@@ -11,12 +13,12 @@ export const DOWN_COLOR = "#FAAD14";
 /** Dark, high-contrast tooltip shared by every Recharts chart. */
 export const CHART_TOOLTIP_PROPS = {
   contentStyle: {
-    backgroundColor: "#1F2937",
-    border: "1px solid #374151",
+    backgroundColor: "#16171F",
+    border: "1px solid #E8ECF1",
     borderRadius: 8,
-    color: "#F9FAFB",
+    color: "#EEF2FF",
   },
-  labelStyle: { color: "#F9FAFB", fontWeight: 600 },
+  labelStyle: { color: "#EEF2FF", fontWeight: 600 },
 };
 export type ItemType = "EXPENSE" | "INCOME";
 export const ITEM_TYPES: ItemType[] = ["EXPENSE", "INCOME"];

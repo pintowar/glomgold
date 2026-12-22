@@ -56,5 +56,6 @@ test.describe("Panel CSV import", () => {
     await confirmAlertDialog(page);
     await expectToast(page, "Item removido.");
     await expect(page.locator("[data-item-key]").filter({ hasText: suffix })).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
   });
 });

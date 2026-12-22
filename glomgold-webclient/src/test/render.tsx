@@ -3,6 +3,7 @@ import { render, type RenderOptions } from "@testing-library/react";
 import type { NotificationProvider, ResourceProps } from "@refinedev/core";
 import { Refine } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
+import type { QueryClient } from "@tanstack/react-query";
 import { HashRouter } from "react-router";
 
 import { buildI18nProvider } from "@/i18n/provider";
@@ -13,13 +14,15 @@ import type { SessionUser } from "@/providers/session";
 import { SESSION_KEY } from "@/constants";
 import { mockApi, type ApiRoute } from "./api";
 
-export interface RenderWithProvidersOptions extends Omit<RenderOptions, "wrapper"> {
+interface RenderWithProvidersOptions extends Omit<RenderOptions, "wrapper"> {
   api?: ApiRoute[];
   locale?: SupportedLang;
   /** Hash route, e.g. `/panel?period=2024-01`. */
   route?: string;
   session?: SessionUser | null;
   resources?: ResourceProps[];
+  notificationProvider?: NotificationProvider;
+  queryClient?: QueryClient;
 }
 
 const defaultNotificationProvider: NotificationProvider = {
@@ -49,9 +52,11 @@ interface WrapperProps {
   children: ReactNode;
   locale: SupportedLang;
   resources: ResourceProps[];
+  notificationProvider: NotificationProvider;
+  queryClient?: QueryClient;
 }
 
-const Providers = ({ children, locale, resources }: WrapperProps) => {
+const Providers = ({ children, locale, resources, notificationProvider, queryClient }: WrapperProps) => {
   const i18nProvider = buildI18nProvider(locale, () => undefined);
 
   return (
@@ -59,11 +64,14 @@ const Providers = ({ children, locale, resources }: WrapperProps) => {
       <Refine
         dataProvider={panelDataProvider}
         authProvider={authProvider}
-        notificationProvider={defaultNotificationProvider}
+        notificationProvider={notificationProvider}
         routerProvider={routerProvider}
         i18nProvider={i18nProvider}
         resources={resources}
-        options={{ syncWithLocation: false }}
+        options={{
+          syncWithLocation: false,
+          ...(queryClient ? { reactQuery: { clientConfig: queryClient } } : {}),
+        }}
       >
         {children}
       </Refine>
@@ -77,7 +85,16 @@ const Providers = ({ children, locale, resources }: WrapperProps) => {
  */
 export const renderWithProviders = (
   ui: ReactElement,
-  { api = [], locale = "en", route, session, resources = DEFAULT_RESOURCES, ...renderOptions }: RenderWithProvidersOptions = {}
+  {
+    api = [],
+    locale = "en",
+    route,
+    session,
+    resources = DEFAULT_RESOURCES,
+    notificationProvider = defaultNotificationProvider,
+    queryClient,
+    ...renderOptions
+  }: RenderWithProvidersOptions = {}
 ) => {
   const fetchMock = mockApi(api);
 
@@ -87,7 +104,12 @@ export const renderWithProviders = (
   const result = render(ui, {
     ...renderOptions,
     wrapper: ({ children }) => (
-      <Providers locale={locale} resources={resources}>
+      <Providers
+        locale={locale}
+        resources={resources}
+        notificationProvider={notificationProvider}
+        queryClient={queryClient}
+      >
         {children}
       </Providers>
     ),

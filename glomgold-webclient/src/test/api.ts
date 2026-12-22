@@ -6,7 +6,7 @@ export interface ApiReply {
   headers?: Record<string, string>;
 }
 
-export interface ApiRequestContext {
+interface ApiRequestContext {
   request: Request;
   url: URL;
   method: string;
@@ -61,6 +61,46 @@ const readBody = async (request: Request): Promise<unknown> => {
   return text;
 };
 
+/**
+ * Vitest's jsdom integration cannot serialize a browser `FormData`/`Blob`
+ * through Node's `Request` constructor. Serialize it to multipart text first
+ * so tests exercise the app's real `fetch` call and route handlers can inspect
+ * the uploaded fields and file.
+ */
+const serializeFormData = async (
+  formData: FormData
+): Promise<{ body: string; contentType: string }> => {
+  const boundary = "----glomgold-test-boundary";
+  const chunks: string[] = [];
+  for (const [name, value] of formData.entries()) {
+    chunks.push(`--${boundary}\r\n`);
+    if (typeof value === "string") {
+      chunks.push(`Content-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`);
+    } else {
+      const filename = "name" in value && value.name ? value.name : "blob";
+      const type = value.type || "application/octet-stream";
+      chunks.push(
+        `Content-Disposition: form-data; name="${name}"; filename="${filename}"\r\nContent-Type: ${type}\r\n\r\n${await value.text()}\r\n`
+      );
+    }
+  }
+  chunks.push(`--${boundary}--\r\n`);
+  return {
+    body: chunks.join(""),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
+};
+
+const toRequest = async (input: RequestInfo | URL, init?: RequestInit): Promise<Request> => {
+  if (!(input instanceof Request) && init?.body instanceof FormData) {
+    const { body, contentType } = await serializeFormData(init.body);
+    const headers = new Headers(init.headers);
+    headers.set("Content-Type", contentType);
+    return new Request(input, { ...init, body, headers });
+  }
+  return input instanceof Request ? input : new Request(input, init);
+};
+
 const buildResponse = (reply: ApiReply | Response): Response => {
   if (reply instanceof Response) return reply;
   const status = reply.status ?? 200;
@@ -78,7 +118,7 @@ const buildResponse = (reply: ApiReply | Response): Response => {
  */
 export const mockApi = (routes: ApiRoute[] = []) => {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = input instanceof Request ? input : new Request(input, init);
+    const request = await toRequest(input, init);
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
     const body = await readBody(request);

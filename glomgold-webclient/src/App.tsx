@@ -32,7 +32,7 @@ import { UserCreate, UserEdit, UserList } from "@/pages/admin/users";
 import { Login } from "@/pages/login";
 import { AccountsPanel } from "@/pages/panel/accounts";
 import { CategoriesPanel } from "@/pages/panel/categories";
-import { ControlPanel } from "@/pages/panel/control";
+import { LedgerPanel } from "@/pages/panel/ledger";
 import { OverallReportPanel } from "@/pages/panel/overall-report";
 import { ProfilePanel } from "@/pages/panel/profile";
 import { ReportPanel } from "@/pages/panel/yearly-report";
@@ -174,7 +174,7 @@ const InnerApp = () => {
             </Authenticated>
           }
         >
-          <Route index element={<ControlPanel />} />
+          <Route index element={<LedgerPanel />} />
           <Route path="yearly-report" element={<ReportPanel />} />
           <Route path="overall-report" element={<OverallReportPanel />} />
           <Route path="accounts" element={<AccountsPanel />} />
@@ -188,7 +188,7 @@ const InnerApp = () => {
           element={
             <Authenticated key="monthly-items" fallback={<CatchAllNavigate to="/login" />}>
               <AppLayout>
-                <ControlPanel />
+                <LedgerPanel />
               </AppLayout>
             </Authenticated>
           }

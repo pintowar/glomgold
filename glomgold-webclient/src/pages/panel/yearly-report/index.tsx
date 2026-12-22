@@ -7,7 +7,6 @@ import { ItemChart } from "@/components/panel/report/ItemChart";
 import { PeriodChart } from "@/components/panel/report/PeriodChart";
 import { SummaryTable } from "@/components/panel/report/SummaryTable";
 import { ItemTypeIcon } from "@/components/common/ItemTypeIcon";
-import { PageHeader } from "@/components/common/PageHeader";
 import { SelectInput } from "@/components/common/form-fields";
 import { YearPicker } from "@/components/common/period-pickers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,7 +51,6 @@ export const ReportPanel = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={translate("panel.report.navigation", "Report Navigation")} />
       <Card>
         <CardContent className="flex flex-wrap items-end gap-4">
           <YearPicker value={year} onChange={(next) => updateSearchParams({ period: `${next}` })} />

@@ -79,8 +79,8 @@ export function DataTable<TData extends BaseRecord>({
   }, [tableQuery.data?.data, pageSize]);
 
   return (
-    <div id="data-table" className={cn("flex", "min-w-0", "flex-1", "flex-col", "gap-4")}>
-      <div ref={tableContainerRef} className={cn("rounded-md", "border")}>
+    <div id="data-table" className={cn("flex", "w-full", "min-w-0", "max-w-full", "flex-1", "flex-col", "gap-4")}>
+      <div ref={tableContainerRef} className={cn("min-w-0", "max-w-full", "overflow-hidden", "rounded-md", "border")}>
         <Table ref={tableRef} style={{ tableLayout: "fixed", width: "100%" }}>
           <TableHeader>
             {getHeaderGroups().map((headerGroup) => (
@@ -292,7 +292,7 @@ function getCommonStyles<TData>({
         : undefined,
     opacity: 1,
     position: isOverflowing.horizontal && isPinned ? "sticky" : "relative",
-    background: isOverflowing.horizontal && isPinned ? "var(--background)" : "",
+    background: isOverflowing.horizontal && isPinned ? "var(--card)" : "",
     borderTopRightRadius:
       isOverflowing.horizontal && isPinned === "right"
         ? "var(--radius)"
