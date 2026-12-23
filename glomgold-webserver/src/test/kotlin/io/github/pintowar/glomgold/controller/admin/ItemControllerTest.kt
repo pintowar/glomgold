@@ -13,7 +13,6 @@ import io.github.pintowar.glomgold.repo.CategoryRepository
 import io.github.pintowar.glomgold.repo.ItemRepository
 import io.github.pintowar.glomgold.repo.UserRepository
 import io.kotest.core.spec.style.DescribeSpec
-import io.kotest.datatest.withData
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -73,15 +72,17 @@ class ItemControllerTest(
                 val end: Int,
                 val size: Int
             )
-            withData(
+            listOf(
                 Page(0, 10, 10),
                 Page(10, 20, 10),
                 Page(20, 30, 5)
-            ) { (start, end, size) ->
-                itemClient.index(token, RefinePaginateQuery(req, start, end, "id", "ASC")).let { items ->
-                    items.body.get().map { it.id } shouldBe (start until (start + size)).map { allItems[it].id }
-                    items.body.get() shouldHaveSize size
-                    items.header("X-Total-Count") shouldBe "$totalItems"
+            ).forEach { (start, end, size) ->
+                it("returns page from $start to $end with size $size") {
+                    itemClient.index(token, RefinePaginateQuery(req, start, end, "id", "ASC")).let { items ->
+                        items.body.get().map { it.id } shouldBe (start until (start + size)).map { allItems[it].id }
+                        items.body.get() shouldHaveSize size
+                        items.header("X-Total-Count") shouldBe "$totalItems"
+                    }
                 }
             }
         }
