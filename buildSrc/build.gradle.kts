@@ -28,4 +28,5 @@ dependencies {
     implementation(libs.gradleplugin.ktlint)
     implementation(libs.gradleplugin.sonarqube)
     implementation(libs.gradleplugin.mokkery)
+    implementation(libs.gradleplugin.kover)
 }

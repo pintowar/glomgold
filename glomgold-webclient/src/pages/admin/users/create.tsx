@@ -1,23 +1,25 @@
-import React from "react";
-import { IResourceComponentsProps, useApiUrl } from "@refinedev/core";
+import { useForm } from "@refinedev/react-hook-form";
+import type { HttpError } from "@refinedev/core";
 
-import { Create, useForm } from "@refinedev/antd";
-import { Form } from "antd";
+import { AdminFormPage } from "@/components/admin/AdminFormPage";
+import { UserFormFields } from "@/components/admin/UserFormFields";
+import type { IUser } from "@/interfaces";
 
-import { IUser } from "../../../interfaces";
-import { UserFormFields } from "../../../components/admin/UserFormFields";
-
-export const UserCreate: React.FC<IResourceComponentsProps> = () => {
-  const apiUrl = useApiUrl();
-  const { formProps, saveButtonProps } = useForm<IUser>({
-    // warnWhenUnsavedChanges: true,
+export const UserCreate = () => {
+  const {
+    register,
+    control,
+    formState: { errors },
+    saveButtonProps,
+  } = useForm<IUser, HttpError, IUser>({
+    refineCoreProps: { resource: "users" },
+    defaultValues: { enabled: true, admin: false, locale: "en_US", timezone: "UTC" },
+    warnWhenUnsavedChanges: true,
   });
 
   return (
-    <Create saveButtonProps={saveButtonProps}>
-      <Form {...formProps} layout="vertical">
-        <UserFormFields apiUrl={apiUrl} localeInitialValue="en_US" timezoneInitialValue="UTC" />
-      </Form>
-    </Create>
+    <AdminFormPage backTo="/admin/users" saveButtonProps={saveButtonProps}>
+      <UserFormFields register={register} control={control} errors={errors} />
+    </AdminFormPage>
   );
 };

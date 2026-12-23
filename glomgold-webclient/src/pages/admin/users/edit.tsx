@@ -1,29 +1,33 @@
-import React from "react";
-import { IResourceComponentsProps, useApiUrl } from "@refinedev/core";
+import { useForm } from "@refinedev/react-hook-form";
+import type { HttpError } from "@refinedev/core";
 
-import { Edit, useForm } from "@refinedev/antd";
-import { Form, Input } from "antd";
+import { AdminFormPage } from "@/components/admin/AdminFormPage";
+import { UserFormFields } from "@/components/admin/UserFormFields";
+import type { IUser } from "@/interfaces";
 
-import { IUser } from "../../../interfaces";
-import { UserFormFields } from "../../../components/admin/UserFormFields";
-
-export const UserEdit: React.FC<IResourceComponentsProps> = () => {
-  const apiUrl = useApiUrl();
-  const { formProps, saveButtonProps } = useForm<IUser>({
+export const UserEdit = () => {
+  const {
+    register,
+    control,
+    formState: { errors },
+    saveButtonProps,
+  } = useForm<IUser, HttpError, IUser>({
+    refineCoreProps: { resource: "users" },
     warnWhenUnsavedChanges: true,
   });
 
   return (
-    <Edit saveButtonProps={saveButtonProps}>
-      <Form {...formProps} layout="vertical">
-        <Form.Item label="ID" name="id" hidden={true}>
-          <Input />
-        </Form.Item>
-        <Form.Item label="Version" name="version" hidden={true}>
-          <Input />
-        </Form.Item>
-        <UserFormFields apiUrl={apiUrl} />
-      </Form>
-    </Edit>
+    <AdminFormPage
+      backTo="/admin/users"
+      saveButtonProps={saveButtonProps}
+      hiddenFields={
+        <>
+          <input type="hidden" {...register("id")} />
+          <input type="hidden" {...register("version")} />
+        </>
+      }
+    >
+      <UserFormFields register={register} control={control} errors={errors} />
+    </AdminFormPage>
   );
 };

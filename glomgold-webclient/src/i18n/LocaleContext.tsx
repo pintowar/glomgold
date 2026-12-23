@@ -1,24 +1,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import "dayjs/locale/pt-br";
-import enUS from "antd/locale/en_US";
-import ptBR from "antd/locale/pt_BR";
 import type { SupportedLang } from "./translations";
 import { persistLang, resolveInitialLang, toBcp47 } from "./locale";
+import { SESSION_CHANGED_EVENT } from "../utils/userPreferences";
 
 interface LocaleContextValue {
   lang: SupportedLang;
   setLang: (lang: SupportedLang) => void;
   /** BCP47 tag for Intl formatters (pt-BR / en-US). */
   bcp47: string;
-  antdLocale: typeof enUS;
 }
 
 const LocaleContext = createContext<LocaleContextValue>({
   lang: "en",
   setLang: () => undefined,
   bcp47: "en-US",
-  antdLocale: enUS,
 });
 
 export const LocaleProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
@@ -31,6 +28,14 @@ export const LocaleProvider: React.FC<React.PropsWithChildren> = ({ children }) 
     });
   }, []);
 
+  // Reload the scoped preference when a user logs in, and reset to the browser
+  // default when the session is cleared so the next user starts clean.
+  useEffect(() => {
+    const syncLocale = () => setLangState(resolveInitialLang());
+    window.addEventListener(SESSION_CHANGED_EVENT, syncLocale);
+    return () => window.removeEventListener(SESSION_CHANGED_EVENT, syncLocale);
+  }, []);
+
   useEffect(() => {
     dayjs.locale(lang === "pt" ? "pt-br" : "en");
   }, [lang]);
@@ -40,7 +45,6 @@ export const LocaleProvider: React.FC<React.PropsWithChildren> = ({ children }) 
       lang,
       setLang,
       bcp47: toBcp47(lang === "pt" ? "pt-BR" : "en-US"),
-      antdLocale: lang === "pt" ? ptBR : enUS,
     }),
     [lang, setLang]
   );

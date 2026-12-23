@@ -1,3 +1,4 @@
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
@@ -13,7 +14,7 @@ plugins {
     id("glomgold.kotlin-liquibase")
     id("org.jlleitschuh.gradle.ktlint")
     id("org.sonarqube")
-    jacoco
+    id("org.jetbrains.kotlinx.kover")
 }
 
 description = "Glomgold Web Server"
@@ -75,28 +76,39 @@ application {
     applicationDefaultJvmArgs = defaultJvmArgs
 }
 
-jacoco {
-    toolVersion = libs.versions.jacoco.get()
-}
-
 val useNative = project.hasProperty("native")
+
+// Single source of truth for the Kover report locations (also consumed by Sonar).
+val koverXmlReport = layout.buildDirectory.file("reports/kover/report.xml")
+val koverHtmlReport = layout.buildDirectory.dir("reports/kover/html")
+
+// Coverage floors enforced by koverVerify (part of `check`, so it gates the Docker publish).
+val minLineCoverage = 80
+val minBranchCoverage = 55
 
 tasks.test {
     jvmArgs = defaultJvmArgs.filterNot { it.contains("micronaut.environments") }
     useJUnitPlatform()
-    if (!useNative) {
-        finalizedBy(tasks.jacocoTestReport)
-    }
 }
 
-tasks.jacocoTestReport {
-    // tests are required to run before generating the report;
-    // in native mode, mirror the native test binary instead of the JVM test task
-    setDependsOn(if (useNative) listOf(tasks.named("nativeTest")) else listOf(tasks.test))
+kover {
     reports {
-        xml.required.set(true)
-        html.required.set(true)
-        csv.required.set(true)
+        total {
+            xml {
+                xmlFile.set(koverXmlReport)
+            }
+            html {
+                htmlDir.set(koverHtmlReport)
+            }
+            verify {
+                rule("Line coverage") {
+                    minBound(minLineCoverage)
+                }
+                rule("Branch coverage") {
+                    minBound(minBranchCoverage, CoverageUnit.BRANCH)
+                }
+            }
+        }
     }
 }
 
@@ -113,11 +125,16 @@ tasks {
         }
     }
 
+    val publishSnapshot = project.hasProperty("snapshot")
     val imagesTags =
-        listOf(
-            "pintowar/glomgold:$version",
-            "pintowar/glomgold:latest"
-        )
+        if (publishSnapshot) {
+            listOf("pintowar/glomgold:snapshot")
+        } else {
+            listOf(
+                "pintowar/glomgold:$version",
+                "pintowar/glomgold:latest"
+            )
+        }
 
     optimizedDockerfileNative {
         val isProd = project.hasProperty("prod")
@@ -134,6 +151,7 @@ tasks {
     }
 
     optimizedDockerPushNative {
+        dependsOn("check")
         images.set(imagesTags)
         registryCredentials {
             username.set(project.findProperty("docker.user")?.toString() ?: System.getenv("DOCKER_USER"))
@@ -159,7 +177,10 @@ tasks {
     }
 
     register("coverageReport") {
-        dependsOn(if (useNative) "nativeTest" else "test", "jacocoTestReport")
+        dependsOn("koverXmlReport", "koverHtmlReport", "koverVerify")
+        if (useNative) {
+            dependsOn("nativeTest")
+        }
         doLast {
             logger.quiet("Finishing Coverage Report!!")
         }
@@ -190,6 +211,9 @@ graalvmNative {
     }
 }
 
+// ktlint forces multiline chains with 4+ operators, so keep the AOT version as a provider.
+val microAotVersion = libs.versions.micro.aot
+
 micronaut {
     version(libs.versions.micronaut.get())
     runtime("netty")
@@ -201,7 +225,7 @@ micronaut {
     aot {
         // Please review carefully the optimizations enabled below
         // Check https://micronaut-projects.github.io/micronaut-aot/latest/guide/ for more details
-        version.set(libs.versions.micro.aot.get())
+        version.set(microAotVersion.get())
         optimizeServiceLoading.set(false)
         convertYamlToJava.set(false)
         precomputeOperations.set(true)
@@ -227,14 +251,11 @@ ktlint {
 
 sonarqube {
     properties {
-        val jacocoReportPath =
-            layout.buildDirectory
-                .file("reports/jacoco/test/jacocoTestReport.xml")
-                .get()
-                .asFile.absolutePath
+        val koverReportPath = koverXmlReport.get().asFile.absolutePath
         property("sonar.sources", "src/main/kotlin")
         property("sonar.tests", "src/test/kotlin")
         property("sonar.exclusions", "src/**/Application.kt,src/**/SeedInitializer.kt")
-        property("sonar.coverage.jacoco.xmlReportPaths", jacocoReportPath)
+        // Kover emits JaCoCo-compatible XML that Sonar imports through this property.
+        property("sonar.coverage.jacoco.xmlReportPaths", koverReportPath)
     }
 }

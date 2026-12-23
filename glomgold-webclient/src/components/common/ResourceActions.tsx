@@ -1,10 +1,25 @@
-import React from "react";
-import { Space } from "antd";
-import { DeleteButton, EditButton } from "@refinedev/antd";
+import { useTranslate } from "@refinedev/core";
 
-export const ResourceActions: React.FC<{ recordId: number | string }> = ({ recordId }) => (
-  <Space>
-    <EditButton hideText size="small" recordItemId={recordId} />
-    <DeleteButton hideText size="small" recordItemId={recordId} />
-  </Space>
-);
+import { DeleteButton } from "../refine-ui/buttons/delete";
+import { EditButton } from "../refine-ui/buttons/edit";
+
+export const ResourceActions = ({ recordId }: { recordId: number | string }) => {
+  const translate = useTranslate();
+
+  return (
+    <div className="flex items-center gap-2">
+      <EditButton
+        aria-label={translate("buttons.edit", "Edit")}
+        variant="outline"
+        size="icon"
+        recordItemId={recordId}
+      />
+      <DeleteButton
+        aria-label={translate("buttons.delete", "Delete")}
+        variant="destructive"
+        size="icon"
+        recordItemId={recordId}
+      />
+    </div>
+  );
+};
