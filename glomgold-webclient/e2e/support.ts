@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { expect, type Page } from "@playwright/test";
 
 const SESSION_KEY = "glomgold-session";
@@ -11,7 +13,7 @@ const CREDENTIALS = {
 type UserKind = keyof typeof CREDENTIALS;
 
 /** Unique per-run suffix so repeated runs never collide on created records. */
-export const uniqueSuffix = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+export const uniqueSuffix = () => `${Date.now()}-${randomBytes(4).toString("hex")}`;
 
 /** HashRouter: the router state lives after `#`, so paths are visited as `/#/panel`. */
 export const gotoHash = (page: Page, path: string) => page.goto(`/#${path}`);
