@@ -83,7 +83,7 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/verify.yml
     with:
-      native: ${{ needs.prepare.outputs.native }}
+      native: ${{ fromJSON(needs.prepare.outputs.native) }}
     secrets: inherit
 
   e2e:
