@@ -18,7 +18,7 @@ import { ITEM_ORIGINS } from "@/constants";
 import { useAccountSelect } from "@/hooks/useAccountSelect";
 import { useCategories } from "@/hooks/useCategories";
 import { useUserSelect } from "@/hooks/useUserSelect";
-import type { IAccount, IItem, IUser } from "@/interfaces";
+import type { IAccount, ICategory, IItem, IUser } from "@/interfaces";
 
 interface FilterValues {
   description?: string;
@@ -28,6 +28,65 @@ interface FilterValues {
 }
 
 const ALL = { pagination: { pageSize: 1000 } };
+
+interface ItemLookups {
+  categoryById: Map<number, ICategory>;
+  userNameById: Map<number, string>;
+  accountNameById: Map<number, string>;
+}
+
+const buildItemColumns = (
+  translate: ReturnType<typeof useTranslate>,
+  getLookups: () => ItemLookups
+): ColumnDef<IItem>[] => [
+  { id: "id", accessorKey: "id", header: "ID" },
+  {
+    id: "itemType",
+    accessorKey: "itemType",
+    header: translate("panel.items.column.type", "Type"),
+    cell: ({ row }) => (
+      <span title={row.original.itemType}>
+        <ItemTypeIcon type={row.original.itemType} />
+      </span>
+    ),
+  },
+  { id: "description", accessorKey: "description", header: translate("panel.items.column.description", "Description") },
+  {
+    id: "categoryId",
+    accessorKey: "categoryId",
+    header: translate("panel.items.column.category", "Category"),
+    cell: ({ row }) => (
+      <CategoryBadge
+        category={
+          row.original.categoryId != null ? getLookups().categoryById.get(row.original.categoryId) : null
+        }
+      />
+    ),
+  },
+  { id: "value", accessorKey: "value", header: translate("panel.items.column.value", "Value") },
+  { id: "year", accessorKey: "year", header: translate("items.field.year", "Year") },
+  { id: "month", accessorKey: "month", header: translate("items.field.month", "Month") },
+  { id: "origin", accessorKey: "origin", header: translate("panel.items.column.origin", "Origin") },
+  {
+    id: "userId",
+    accessorKey: "userId",
+    filterFn: "equals",
+    header: translate("panel.account.field.user", "User"),
+    cell: ({ row }) => getLookups().userNameById.get(row.original.userId) ?? "Loading...",
+  },
+  {
+    id: "accountId",
+    accessorKey: "accountId",
+    filterFn: "equals",
+    header: translate("panel.account.label", "Account"),
+    cell: ({ row }) => getLookups().accountNameById.get(row.original.accountId) ?? "Loading...",
+  },
+  {
+    id: "actions",
+    header: translate("panel.items.column.action", "Action"),
+    cell: ({ row }) => <ResourceActions recordId={row.original.id} />,
+  },
+];
 
 export const ItemList = () => {
   const translate = useTranslate();
@@ -49,54 +108,7 @@ export const ItemList = () => {
   const lookupsRef = useRef({ categoryById, userNameById, accountNameById });
   lookupsRef.current = { categoryById, userNameById, accountNameById };
 
-  const columns = useMemo<ColumnDef<IItem>[]>(
-    () => [
-      { id: "id", accessorKey: "id", header: "ID" },
-      {
-        id: "itemType",
-        accessorKey: "itemType",
-        header: translate("panel.items.column.type", "Type"),
-        cell: ({ row }) => (
-          <span title={row.original.itemType}>
-            <ItemTypeIcon type={row.original.itemType} />
-          </span>
-        ),
-      },
-      { id: "description", accessorKey: "description", header: translate("panel.items.column.description", "Description") },
-      {
-        id: "categoryId",
-        accessorKey: "categoryId",
-        header: translate("panel.items.column.category", "Category"),
-        cell: ({ row }) => (
-          <CategoryBadge category={row.original.categoryId != null ? lookupsRef.current.categoryById.get(row.original.categoryId) : null} />
-        ),
-      },
-      { id: "value", accessorKey: "value", header: translate("panel.items.column.value", "Value") },
-      { id: "year", accessorKey: "year", header: translate("items.field.year", "Year") },
-      { id: "month", accessorKey: "month", header: translate("items.field.month", "Month") },
-      { id: "origin", accessorKey: "origin", header: translate("panel.items.column.origin", "Origin") },
-      {
-        id: "userId",
-        accessorKey: "userId",
-        filterFn: "equals",
-        header: translate("panel.account.field.user", "User"),
-        cell: ({ row }) => lookupsRef.current.userNameById.get(row.original.userId) ?? "Loading...",
-      },
-      {
-        id: "accountId",
-        accessorKey: "accountId",
-        filterFn: "equals",
-        header: translate("panel.account.label", "Account"),
-        cell: ({ row }) => lookupsRef.current.accountNameById.get(row.original.accountId) ?? "Loading...",
-      },
-      {
-        id: "actions",
-        header: translate("panel.items.column.action", "Action"),
-        cell: ({ row }) => <ResourceActions recordId={row.original.id} />,
-      },
-    ],
-    [translate]
-  );
+  const columns = useMemo(() => buildItemColumns(translate, () => lookupsRef.current), [translate]);
 
   const table = useTable<IItem>({
     refineCoreProps: { resource: "items", syncWithLocation: true },

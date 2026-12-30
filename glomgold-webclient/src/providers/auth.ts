@@ -63,35 +63,31 @@ export const authProvider: AuthProvider = {
       redirectTo: "/login",
     };
   },
-  check: async () => {
+  check: () => {
     if (storage.isLoggedIn()) {
-      return {
+      return Promise.resolve({
         authenticated: true,
-      };
+      });
     }
 
-    return {
+    return Promise.resolve({
       authenticated: false,
       redirectTo: "/login",
-    };
+    });
   },
-  getPermissions: async () => {
-    return storage.getUserRoles();
-  },
-  getIdentity: async () => {
-    return storage.getSession();
-  },
-  onError: async (error) => {
+  getPermissions: () => Promise.resolve(storage.getUserRoles()),
+  getIdentity: () => Promise.resolve(storage.getSession()),
+  onError: (error) => {
     if (getErrorStatus(error) === 401 && storage.isLoggedIn()) {
       const hash = typeof window !== "undefined" ? window.location.hash : "";
       removeSessionQueries();
       storage.clearSession();
-      return {
+      return Promise.resolve({
         logout: true,
         redirectTo: buildLoginRedirect(hash),
         error,
-      };
+      });
     }
-    return { error };
+    return Promise.resolve({ error });
   },
 };

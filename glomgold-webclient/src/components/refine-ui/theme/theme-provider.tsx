@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   SESSION_CHANGED_EVENT,
   clearLegacyThemePreferences,
@@ -35,7 +35,7 @@ export function ThemeProvider({
   children,
   defaultTheme = "system",
   ...props
-}: ThemeProviderProps) {
+}: Readonly<ThemeProviderProps>) {
   const [theme, setTheme] = useState<Theme>(defaultTheme);
 
   useEffect(() => {
@@ -67,10 +67,7 @@ export function ThemeProvider({
     return () => window.removeEventListener(SESSION_CHANGED_EVENT, resetTheme);
   }, [defaultTheme]);
 
-  const value = {
-    theme,
-    setTheme,
-  };
+  const value = useMemo<ThemeProviderState>(() => ({ theme, setTheme }), [theme, setTheme]);
 
   return (
     <ThemeProviderContext.Provider {...props} value={value}>

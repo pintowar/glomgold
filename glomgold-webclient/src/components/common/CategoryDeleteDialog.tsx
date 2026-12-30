@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useCustom, useCustomMutation, useDelete, useInvalidate, useTranslate } from "@refinedev/core";
 import { Loader2, Trash } from "lucide-react";
 
@@ -68,6 +68,37 @@ export const CategoryDeleteDialog = ({
     }
   };
 
+  let content: ReactNode;
+  if (query.isLoading) {
+    content = <Loader2 className="size-5 animate-spin" />;
+  } else if (itemCount === 0) {
+    content = <p className="text-sm">{translate("panel.category.confirmRemove", "Sure to remove?")}</p>;
+  } else {
+    content = (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm">
+          {translate(
+            "panel.category.transferPrompt",
+            { count: itemCount },
+            "{count} items use this category. Move them to:"
+          )}
+        </p>
+        <Select value={target == null ? undefined : `${target}`} onValueChange={(next) => setTarget(Number(next))}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {candidates.map((candidate) => (
+              <SelectItem key={candidate.id} value={`${candidate.id}`}>
+                <CategoryBadge category={candidate} />
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -79,33 +110,7 @@ export const CategoryDeleteDialog = ({
         <DialogHeader>
           <DialogTitle>{translate("panel.category.remove", "Remove category")}</DialogTitle>
         </DialogHeader>
-        {query.isLoading ? (
-          <Loader2 className="size-5 animate-spin" />
-        ) : itemCount === 0 ? (
-          <p className="text-sm">{translate("panel.category.confirmRemove", "Sure to remove?")}</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm">
-              {translate(
-                "panel.category.transferPrompt",
-                { count: itemCount },
-                "{count} items use this category. Move them to:"
-              )}
-            </p>
-            <Select value={target == null ? undefined : `${target}`} onValueChange={(next) => setTarget(Number(next))}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {candidates.map((candidate) => (
-                  <SelectItem key={candidate.id} value={`${candidate.id}`}>
-                    <CategoryBadge category={candidate} />
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+        {content}
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
             {translate("panel.items.importCancel", "Cancel")}

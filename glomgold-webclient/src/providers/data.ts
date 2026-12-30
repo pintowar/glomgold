@@ -43,6 +43,19 @@ const isPanelCategory = (resource: string) =>
 const idsQuery = (ids: BaseRecord["id"][]) =>
   ids.map((id) => `id=${encodeURIComponent(String(id))}`).join("&");
 
+const serializeQueryValue = (value: unknown): string => {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return String(value);
+  }
+  if (value instanceof Date) return value.toISOString();
+  try {
+    return JSON.stringify(value) ?? "";
+  } catch {
+    return "";
+  }
+};
+
 const custom: NonNullable<DataProvider["custom"]> = async ({
   url,
   method,
@@ -54,7 +67,7 @@ const custom: NonNullable<DataProvider["custom"]> = async ({
   const search = new URLSearchParams();
   if (query && typeof query === "object") {
     for (const [key, value] of Object.entries(query as Record<string, unknown>)) {
-      if (value !== undefined && value !== null) search.set(key, String(value));
+      if (value !== undefined && value !== null) search.set(key, serializeQueryValue(value));
     }
   }
   const queryString = search.toString();

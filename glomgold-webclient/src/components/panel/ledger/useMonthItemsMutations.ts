@@ -5,6 +5,8 @@ import { usePanelInvalidate } from "../../../hooks/usePanelInvalidate";
 import { errorPayload, successPayload } from "../../../utils/notify";
 import type { ItemBody, PanelItem } from "./types";
 
+type ItemRowInput = Pick<PanelItem, "description" | "value" | "itemType" | "categoryId">;
+
 interface MonthItemsMutationsDeps {
   formattedPeriod: string;
   accountId?: number;
@@ -34,7 +36,7 @@ export const useMonthItemsMutations = ({
   );
 
   const toBody = useCallback(
-    (row: Pick<PanelItem, "description" | "value" | "itemType" | "categoryId">): ItemBody => ({
+    (row: ItemRowInput): ItemBody => ({
       period: formattedPeriod,
       description: row.description,
       value: row.value,
@@ -45,7 +47,7 @@ export const useMonthItemsMutations = ({
   );
 
   const addItem = useCallback(
-    (row: Pick<PanelItem, "description" | "value" | "itemType" | "categoryId">) =>
+    (row: ItemRowInput) =>
       createItem(
         {
           resource: "panel-items",
@@ -64,7 +66,7 @@ export const useMonthItemsMutations = ({
   );
 
   const editItem = useCallback(
-    (key: number, row: Pick<PanelItem, "description" | "value" | "itemType" | "categoryId">) =>
+    (key: number, row: ItemRowInput) =>
       updateItem(
         {
           resource: "panel-items",

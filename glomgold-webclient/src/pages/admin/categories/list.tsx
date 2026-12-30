@@ -24,6 +24,50 @@ interface FilterValues {
   userId?: number;
 }
 
+interface CategoryLookups {
+  categories: ICategory[];
+  groupNameById: Map<number, string>;
+  userNameById: Map<number, string>;
+}
+
+const buildCategoryColumns = (
+  translate: ReturnType<typeof useTranslate>,
+  getLookups: () => CategoryLookups
+): ColumnDef<ICategory>[] => [
+  {
+    id: "name",
+    accessorKey: "name",
+    header: translate("panel.category.field.name", "Name"),
+    cell: ({ row }) => <CategoryBadge category={row.original} />,
+  },
+  {
+    id: "groupId",
+    accessorKey: "groupId",
+    filterFn: "equals",
+    header: translate("panel.category.field.group", "Group"),
+    cell: ({ row }) => getLookups().groupNameById.get(row.original.groupId ?? -1) ?? "-",
+  },
+  {
+    id: "userId",
+    accessorKey: "userId",
+    filterFn: "equals",
+    header: translate("panel.category.field.user", "User"),
+    cell: ({ row }) => getLookups().userNameById.get(row.original.userId) ?? "Loading...",
+  },
+  {
+    id: "isSystem",
+    accessorKey: "isSystem",
+    header: translate("panel.category.field.system", "System"),
+    cell: ({ row }) =>
+      row.original.isSystem ? translate("panel.category.yes", "Yes") : translate("panel.category.no", "No"),
+  },
+  {
+    id: "actions",
+    header: translate("panel.items.column.action", "Action"),
+    cell: ({ row }) => <ResourceActions recordId={row.original.id} />,
+  },
+];
+
 export const CategoryList = () => {
   const translate = useTranslate();
   const { register, handleSubmit, setValue, watch } = useForm<FilterValues>({});
@@ -38,43 +82,7 @@ export const CategoryList = () => {
   const lookupsRef = useRef({ categories, groupNameById, userNameById });
   lookupsRef.current = { categories, groupNameById, userNameById };
 
-  const columns = useMemo<ColumnDef<ICategory>[]>(
-    () => [
-      {
-        id: "name",
-        accessorKey: "name",
-        header: translate("panel.category.field.name", "Name"),
-        cell: ({ row }) => <CategoryBadge category={row.original} />,
-      },
-      {
-        id: "groupId",
-        accessorKey: "groupId",
-        filterFn: "equals",
-        header: translate("panel.category.field.group", "Group"),
-        cell: ({ row }) => lookupsRef.current.groupNameById.get(row.original.groupId ?? -1) ?? "-",
-      },
-      {
-        id: "userId",
-        accessorKey: "userId",
-        filterFn: "equals",
-        header: translate("panel.category.field.user", "User"),
-        cell: ({ row }) => lookupsRef.current.userNameById.get(row.original.userId) ?? "Loading...",
-      },
-      {
-        id: "isSystem",
-        accessorKey: "isSystem",
-        header: translate("panel.category.field.system", "System"),
-        cell: ({ row }) =>
-          row.original.isSystem ? translate("panel.category.yes", "Yes") : translate("panel.category.no", "No"),
-      },
-      {
-        id: "actions",
-        header: translate("panel.items.column.action", "Action"),
-        cell: ({ row }) => <ResourceActions recordId={row.original.id} />,
-      },
-    ],
-    [translate]
-  );
+  const columns = useMemo(() => buildCategoryColumns(translate, () => lookupsRef.current), [translate]);
 
   const table = useTable<ICategory>({
     refineCoreProps: { resource: "categories", syncWithLocation: true },

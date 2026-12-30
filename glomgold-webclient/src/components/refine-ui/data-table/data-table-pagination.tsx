@@ -34,7 +34,7 @@ export function DataTablePagination({
   pageSize,
   setPageSize,
   total,
-}: DataTablePaginationProps) {
+}: Readonly<DataTablePaginationProps>) {
   const pageSizeOptions = useMemo(() => {
     const baseOptions = [10, 20, 30, 40, 50];
     const optionsSet = new Set(baseOptions);

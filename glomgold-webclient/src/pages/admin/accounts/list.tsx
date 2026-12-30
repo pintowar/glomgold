@@ -23,6 +23,33 @@ interface FilterValues {
   currency?: string;
 }
 
+const buildAccountColumns = (
+  translate: ReturnType<typeof useTranslate>,
+  getUserNameById: () => Map<number, string>
+): ColumnDef<IAccount>[] => [
+  { id: "id", accessorKey: "id", header: "ID" },
+  { id: "name", accessorKey: "name", header: translate("panel.account.field.name", "Name") },
+  {
+    id: "type",
+    accessorKey: "type",
+    header: translate("panel.account.field.type", "Type"),
+    cell: ({ row }) => translate(`panel.account.type.${row.original.type}`, row.original.type),
+  },
+  { id: "currency", accessorKey: "currency", header: translate("panel.account.field.currency", "Currency") },
+  {
+    id: "userId",
+    accessorKey: "userId",
+    filterFn: "equals",
+    header: translate("panel.account.field.user", "User"),
+    cell: ({ row }) => getUserNameById().get(row.original.userId) ?? "Loading...",
+  },
+  {
+    id: "actions",
+    header: translate("panel.items.column.action", "Action"),
+    cell: ({ row }) => <ResourceActions recordId={row.original.id} />,
+  },
+];
+
 export const AccountList = () => {
   const translate = useTranslate();
   const { options: userOptions } = useUserSelect();
@@ -35,30 +62,8 @@ export const AccountList = () => {
   const userNameByIdRef = useRef(userNameById);
   userNameByIdRef.current = userNameById;
 
-  const columns = useMemo<ColumnDef<IAccount>[]>(
-    () => [
-      { id: "id", accessorKey: "id", header: "ID" },
-      { id: "name", accessorKey: "name", header: translate("panel.account.field.name", "Name") },
-      {
-        id: "type",
-        accessorKey: "type",
-        header: translate("panel.account.field.type", "Type"),
-        cell: ({ row }) => translate(`panel.account.type.${row.original.type}`, row.original.type),
-      },
-      { id: "currency", accessorKey: "currency", header: translate("panel.account.field.currency", "Currency") },
-      {
-        id: "userId",
-        accessorKey: "userId",
-        filterFn: "equals",
-        header: translate("panel.account.field.user", "User"),
-        cell: ({ row }) => userNameByIdRef.current.get(row.original.userId) ?? "Loading...",
-      },
-      {
-        id: "actions",
-        header: translate("panel.items.column.action", "Action"),
-        cell: ({ row }) => <ResourceActions recordId={row.original.id} />,
-      },
-    ],
+  const columns = useMemo(
+    () => buildAccountColumns(translate, () => userNameByIdRef.current),
     [translate]
   );
 

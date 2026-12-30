@@ -5,7 +5,7 @@ import type { UseTableReturnType } from "@refinedev/react-table";
 import type { Column } from "@tanstack/react-table";
 import { flexRender } from "@tanstack/react-table";
 import { Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   Table,
@@ -22,9 +22,17 @@ type DataTableProps<TData extends BaseRecord> = {
   table: UseTableReturnType<TData, HttpError>;
 };
 
+type OverflowState = {
+  horizontal: boolean;
+  vertical: boolean;
+};
+
+const getSkeletonKeys = (pageSize: number) =>
+  Array.from({ length: Math.max(1, pageSize) }, (_, index) => `skeleton-row-${index}`);
+
 export function DataTable<TData extends BaseRecord>({
   table,
-}: DataTableProps<TData>) {
+}: Readonly<DataTableProps<TData>>) {
   const {
     reactTable: { getHeaderGroups, getRowModel, getAllColumns },
     refineCore: {
@@ -78,6 +86,91 @@ export function DataTable<TData extends BaseRecord>({
     };
   }, [tableQuery.data?.data, pageSize]);
 
+  const rowModelRows = getRowModel().rows;
+  let tableBody: ReactNode;
+  if (isLoading) {
+    tableBody = (
+      <>
+        {getSkeletonKeys(pageSize).map((rowKey) => (
+          <TableRow key={rowKey} aria-hidden="true">
+            {leafColumns.map((column) => (
+              <TableCell
+                key={`${rowKey}-${column.id}`}
+                style={{
+                  ...getCommonStyles({
+                    column,
+                    isOverflowing: isOverflowing,
+                  }),
+                }}
+                className={cn("truncate")}
+              >
+                <div className="h-8" />
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+        <TableRow>
+          <TableCell
+            colSpan={columns.length}
+            className={cn("absolute", "inset-0", "pointer-events-none")}
+          >
+            <Loader2
+              className={cn(
+                "absolute",
+                "top-1/2",
+                "left-1/2",
+                "animate-spin",
+                "text-primary",
+                "h-8",
+                "w-8",
+                "-translate-x-1/2",
+                "-translate-y-1/2"
+              )}
+            />
+          </TableCell>
+        </TableRow>
+      </>
+    );
+  } else if (rowModelRows?.length) {
+    tableBody = rowModelRows.map((row) => {
+      return (
+        <TableRow
+          key={row.original?.id ?? row.id}
+          data-row-id={row.original?.id ?? row.id}
+          data-state={row.getIsSelected() && "selected"}
+        >
+          {row.getVisibleCells().map((cell) => {
+            return (
+              <TableCell
+                key={cell.id}
+                style={{
+                  ...getCommonStyles({
+                    column: cell.column,
+                    isOverflowing: isOverflowing,
+                  }),
+                }}
+              >
+                <div className="truncate">
+                  {flexRender(
+                    cell.column.columnDef.cell,
+                    cell.getContext()
+                  )}
+                </div>
+              </TableCell>
+            );
+          })}
+        </TableRow>
+      );
+    });
+  } else {
+    tableBody = (
+      <DataTableNoData
+        isOverflowing={isOverflowing}
+        columnsLength={columns.length}
+      />
+    );
+  }
+
   return (
     <div id="data-table" className={cn("flex", "w-full", "min-w-0", "max-w-full", "flex-1", "flex-col", "gap-4")}>
       <div ref={tableContainerRef} className={cn("min-w-0", "max-w-full", "overflow-hidden", "rounded-md", "border")}>
@@ -112,94 +205,10 @@ export function DataTable<TData extends BaseRecord>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody className="relative">
-            {isLoading ? (
-              <>
-                {Array.from({ length: Math.max(1, pageSize) }).map(
-                  (_, rowIndex) => (
-                    <TableRow
-                      key={`skeleton-row-${rowIndex}`}
-                      aria-hidden="true"
-                    >
-                      {leafColumns.map((column) => (
-                        <TableCell
-                          key={`skeleton-cell-${rowIndex}-${column.id}`}
-                          style={{
-                            ...getCommonStyles({
-                              column,
-                              isOverflowing: isOverflowing,
-                            }),
-                          }}
-                          className={cn("truncate")}
-                        >
-                          <div className="h-8" />
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  )
-                )}
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className={cn("absolute", "inset-0", "pointer-events-none")}
-                  >
-                    <Loader2
-                      className={cn(
-                        "absolute",
-                        "top-1/2",
-                        "left-1/2",
-                        "animate-spin",
-                        "text-primary",
-                        "h-8",
-                        "w-8",
-                        "-translate-x-1/2",
-                        "-translate-y-1/2"
-                      )}
-                    />
-                  </TableCell>
-                </TableRow>
-              </>
-            ) : getRowModel().rows?.length ? (
-              getRowModel().rows.map((row) => {
-                return (
-                  <TableRow
-                    key={row.original?.id ?? row.id}
-                    data-row-id={row.original?.id ?? row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      return (
-                        <TableCell
-                          key={cell.id}
-                          style={{
-                            ...getCommonStyles({
-                              column: cell.column,
-                              isOverflowing: isOverflowing,
-                            }),
-                          }}
-                        >
-                          <div className="truncate">
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext()
-                            )}
-                          </div>
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                );
-              })
-            ) : (
-              <DataTableNoData
-                isOverflowing={isOverflowing}
-                columnsLength={columns.length}
-              />
-            )}
-          </TableBody>
+          <TableBody className="relative">{tableBody}</TableBody>
         </Table>
       </div>
-      {!isLoading && getRowModel().rows?.length > 0 && (
+      {!isLoading && rowModelRows?.length > 0 && (
         <DataTablePagination
           currentPage={currentPage}
           pageCount={pageCount}
@@ -216,10 +225,10 @@ export function DataTable<TData extends BaseRecord>({
 function DataTableNoData({
   isOverflowing,
   columnsLength,
-}: {
-  isOverflowing: { horizontal: boolean; vertical: boolean };
+}: Readonly<{
+  isOverflowing: OverflowState;
   columnsLength: number;
-}) {
+}>) {
   return (
     <TableRow className="hover:bg-transparent">
       <TableCell
@@ -259,58 +268,54 @@ function DataTableNoData({
   );
 }
 
+function getPinnedBoxShadow<TData>(
+  column: Column<TData>,
+  horizontal: boolean
+): string | undefined {
+  if (!horizontal) return undefined;
+  const isPinned = column.getIsPinned();
+  if (isPinned === "left" && column.getIsLastColumn("left")) {
+    return "-4px 0 4px -4px var(--border) inset";
+  }
+  if (isPinned === "right" && column.getIsFirstColumn("right")) {
+    return "4px 0 4px -4px var(--border) inset";
+  }
+  return undefined;
+}
+
+function getPinnedState<TData>(column: Column<TData>, horizontal: boolean) {
+  const isPinned = column.getIsPinned();
+  const isSticky = horizontal && isPinned !== false;
+  return {
+    left: horizontal && isPinned === "left" ? `${column.getStart("left")}px` : undefined,
+    right: horizontal && isPinned === "right" ? `${column.getAfter("right")}px` : undefined,
+    position: isSticky ? ("sticky" as const) : ("relative" as const),
+    background: isSticky ? "var(--card)" : "",
+    zIndex: isSticky ? 1 : 0,
+  };
+}
+
+const getPinnedRadius = (horizontal: boolean, isPinnedSide: boolean) =>
+  horizontal && isPinnedSide ? "var(--radius)" : undefined;
+
 function getCommonStyles<TData>({
   column,
   isOverflowing,
-}: {
+}: Readonly<{
   column: Column<TData>;
-  isOverflowing: {
-    horizontal: boolean;
-    vertical: boolean;
-  };
-}): React.CSSProperties {
+  isOverflowing: OverflowState;
+}>): React.CSSProperties {
+  const horizontal = isOverflowing.horizontal;
   const isPinned = column.getIsPinned();
-  const isLastLeftPinnedColumn =
-    isPinned === "left" && column.getIsLastColumn("left");
-  const isFirstRightPinnedColumn =
-    isPinned === "right" && column.getIsFirstColumn("right");
-
   return {
-    boxShadow:
-      isOverflowing.horizontal && isLastLeftPinnedColumn
-        ? "-4px 0 4px -4px var(--border) inset"
-        : isOverflowing.horizontal && isFirstRightPinnedColumn
-        ? "4px 0 4px -4px var(--border) inset"
-        : undefined,
-    left:
-      isOverflowing.horizontal && isPinned === "left"
-        ? `${column.getStart("left")}px`
-        : undefined,
-    right:
-      isOverflowing.horizontal && isPinned === "right"
-        ? `${column.getAfter("right")}px`
-        : undefined,
+    ...getPinnedState(column, horizontal),
+    boxShadow: getPinnedBoxShadow(column, horizontal),
+    borderTopRightRadius: getPinnedRadius(horizontal, isPinned === "right"),
+    borderBottomRightRadius: getPinnedRadius(horizontal, isPinned === "right"),
+    borderTopLeftRadius: getPinnedRadius(horizontal, isPinned === "left"),
+    borderBottomLeftRadius: getPinnedRadius(horizontal, isPinned === "left"),
     opacity: 1,
-    position: isOverflowing.horizontal && isPinned ? "sticky" : "relative",
-    background: isOverflowing.horizontal && isPinned ? "var(--card)" : "",
-    borderTopRightRadius:
-      isOverflowing.horizontal && isPinned === "right"
-        ? "var(--radius)"
-        : undefined,
-    borderBottomRightRadius:
-      isOverflowing.horizontal && isPinned === "right"
-        ? "var(--radius)"
-        : undefined,
-    borderTopLeftRadius:
-      isOverflowing.horizontal && isPinned === "left"
-        ? "var(--radius)"
-        : undefined,
-    borderBottomLeftRadius:
-      isOverflowing.horizontal && isPinned === "left"
-        ? "var(--radius)"
-        : undefined,
     width: column.getSize(),
-    zIndex: isOverflowing.horizontal && isPinned ? 1 : 0,
   };
 }
 

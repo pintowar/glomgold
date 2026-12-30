@@ -17,7 +17,7 @@ export function UndoableNotification({
   undoableTimeout = 5,
   cancelMutation,
   onClose,
-}: UndoableNotificationProps) {
+}: Readonly<UndoableNotificationProps>) {
   const t = useTranslate();
 
   React.useEffect(() => {

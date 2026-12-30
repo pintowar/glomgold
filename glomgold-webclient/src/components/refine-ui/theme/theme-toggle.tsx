@@ -19,7 +19,7 @@ const getSystemTheme = (): "dark" | "light" =>
     ? "dark"
     : "light";
 
-export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) {
+export function ThemeToggle({ className, showLabel = false }: Readonly<ThemeToggleProps>) {
   const translate = useTranslate();
   const { theme, setTheme } = useTheme();
   const [systemTheme, setSystemTheme] = useState<"dark" | "light">(getSystemTheme);
