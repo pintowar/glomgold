@@ -1,74 +1,42 @@
-import React from "react";
-import { IResourceComponentsProps, useTranslate } from "@refinedev/core";
+import { useForm } from "@refinedev/react-hook-form";
+import type { HttpError } from "@refinedev/core";
 
-import { Edit, useForm } from "@refinedev/antd";
-import { Form, Input, Select } from "antd";
+import { AccountFormFields } from "@/components/admin/AccountFormFields";
+import { AdminFormPage } from "@/components/admin/AdminFormPage";
+import { useUserSelect } from "@/hooks/useUserSelect";
+import type { IAccount } from "@/interfaces";
 
-import { IAccount } from "../../../interfaces";
-import { ACCOUNT_TYPES } from "../../../constants";
-import { useUserSelect } from "../../../hooks/useUserSelect";
-
-export const AccountEdit: React.FC<IResourceComponentsProps> = () => {
-  const translate = useTranslate();
-  const { formProps, saveButtonProps, query } = useForm<IAccount>({
+export const AccountEdit = () => {
+  const {
+    register,
+    control,
+    formState: { errors },
+    saveButtonProps,
+    refineCore,
+  } = useForm<IAccount, HttpError, IAccount>({
+    refineCoreProps: { resource: "accounts" },
     warnWhenUnsavedChanges: true,
   });
-
-  const postData = query?.data?.data;
-  const { selectProps: userSelectProps } = useUserSelect(postData?.userId);
+  const { options: userOptions } = useUserSelect(refineCore.query?.data?.data?.userId);
 
   return (
-    <Edit saveButtonProps={saveButtonProps}>
-      <Form {...formProps} layout="vertical">
-        <Form.Item label="ID" name="id" hidden={true}>
-          <Input />
-        </Form.Item>
-        <Form.Item label="Version" name="version" hidden={true}>
-          <Input />
-        </Form.Item>
-        <Form.Item
-          label={translate("panel.account.field.name", "Name")}
-          name="name"
-          rules={[
-            {
-              required: true,
-              message: translate("panel.account.nameRequired", "Please input a name!"),
-            },
-          ]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item
-          label={translate("panel.account.field.type", "Type")}
-          name="type"
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Select
-            options={ACCOUNT_TYPES.map((value) => ({
-              value,
-              label: translate(`panel.account.type.${value}`, value),
-            }))}
-          />
-        </Form.Item>
-        <Form.Item label={translate("panel.account.field.currency", "Currency")} name="currency">
-          <Input maxLength={3} />
-        </Form.Item>
-        <Form.Item
-          label={translate("panel.account.field.user", "User")}
-          name="userId"
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Select {...userSelectProps} disabled />
-        </Form.Item>
-      </Form>
-    </Edit>
+    <AdminFormPage
+      backTo="/admin/accounts"
+      saveButtonProps={saveButtonProps}
+      hiddenFields={
+        <>
+          <input type="hidden" {...register("id")} />
+          <input type="hidden" {...register("version")} />
+        </>
+      }
+    >
+      <AccountFormFields
+        register={register}
+        control={control}
+        errors={errors}
+        userOptions={userOptions}
+        userDisabled
+      />
+    </AdminFormPage>
   );
 };

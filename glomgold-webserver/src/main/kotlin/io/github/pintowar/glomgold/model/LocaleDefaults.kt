@@ -16,5 +16,4 @@ fun defaultLocale(): Locale {
  * Resolves the currency for a locale. A regionless locale (e.g. `en`) has no
  * currency, so it is mapped to `US`.
  */
-fun currencyFor(locale: Locale): Currency =
-    Currency.getInstance(if (locale.country.isEmpty()) Locale.US else locale)
+fun currencyFor(locale: Locale): Currency = Currency.getInstance(if (locale.country.isEmpty()) Locale.US else locale)

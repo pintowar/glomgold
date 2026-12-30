@@ -1,48 +1,42 @@
-import React from "react";
-import { IResourceComponentsProps, useTranslate } from "@refinedev/core";
+import { useForm } from "@refinedev/react-hook-form";
+import type { HttpError } from "@refinedev/core";
 
-import { Edit, useForm } from "@refinedev/antd";
-import { Form, Input, InputNumber, Select } from "antd";
+import { AdminFormPage } from "@/components/admin/AdminFormPage";
+import { CategoryGroupFormFields } from "@/components/admin/CategoryGroupFormFields";
+import { useUserSelect } from "@/hooks/useUserSelect";
+import type { ICategoryGroup } from "@/interfaces";
 
-import { ICategoryGroup } from "../../../interfaces";
-import { useUserSelect } from "../../../hooks/useUserSelect";
-
-export const CategoryGroupEdit: React.FC<IResourceComponentsProps> = () => {
-  const translate = useTranslate();
-  const { formProps, saveButtonProps, query } = useForm<ICategoryGroup>({ warnWhenUnsavedChanges: true });
-  const { selectProps: userSelectProps } = useUserSelect(query?.data?.data?.userId);
+export const CategoryGroupEdit = () => {
+  const {
+    register,
+    control,
+    formState: { errors },
+    saveButtonProps,
+    refineCore,
+  } = useForm<ICategoryGroup, HttpError, ICategoryGroup>({
+    refineCoreProps: { resource: "category-groups" },
+    warnWhenUnsavedChanges: true,
+  });
+  const { options: userOptions } = useUserSelect(refineCore.query?.data?.data?.userId);
 
   return (
-    <Edit saveButtonProps={saveButtonProps}>
-      <Form {...formProps} layout="vertical">
-        <Form.Item label="ID" name="id" hidden={true}>
-          <Input />
-        </Form.Item>
-        <Form.Item label="Version" name="version" hidden={true}>
-          <Input />
-        </Form.Item>
-        <Form.Item
-          label={translate("panel.category.field.name", "Name")}
-          name="name"
-          rules={[
-            {
-              required: true,
-              message: translate("panel.category.nameRequired", "Please input a name!"),
-            },
-          ]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item label={translate("panel.category.field.color", "Color")} name="color">
-          <Input type="color" />
-        </Form.Item>
-        <Form.Item label={translate("panel.category.field.position", "Position")} name="position">
-          <InputNumber min={0} />
-        </Form.Item>
-        <Form.Item label={translate("panel.category.field.user", "User")} name="userId">
-          <Select {...userSelectProps} disabled />
-        </Form.Item>
-      </Form>
-    </Edit>
+    <AdminFormPage
+      backTo="/admin/category-groups"
+      saveButtonProps={saveButtonProps}
+      hiddenFields={
+        <>
+          <input type="hidden" {...register("id")} />
+          <input type="hidden" {...register("version")} />
+        </>
+      }
+    >
+      <CategoryGroupFormFields
+        register={register}
+        control={control}
+        errors={errors}
+        userOptions={userOptions}
+        userDisabled
+      />
+    </AdminFormPage>
   );
 };

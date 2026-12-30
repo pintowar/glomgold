@@ -1,0 +1,127 @@
+name: Glomgold CI
+
+on:
+  push:
+    branches:
+      - 'develop'
+      - 'release/**'
+  pull_request:
+    branches:
+      - 'master'
+      - 'develop'
+      - 'release/**'
+      - 'feature/**'
+      - 'support/**'
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Single source of truth for run flags. Reusable workflows stay trigger-agnostic:
+  # the caller computes everything here once and passes it via inputs/outputs.
+  prepare:
+    name: Prepare run flags
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      native: ${{ steps.flags.outputs.native }}
+      run_e2e: ${{ steps.flags.outputs.run_e2e }}
+      publish_snapshot: ${{ steps.flags.outputs.publish_snapshot }}
+    steps:
+      - name: Compute execution flags
+        id: flags
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eu
+          is_pr=false
+          [ "$EVENT_NAME" = "pull_request" ] && is_pr=true
+
+          is_release_branch=false
+          case "$REF" in
+            refs/heads/release/*) is_release_branch=true ;;
+            *) is_release_branch=false ;;
+          esac
+
+          # Backend native tests and snapshot image: non-PR runs on release/** only.
+          native=false
+          publish_snapshot=false
+          if [ "$is_pr" = false ] && [ "$is_release_branch" = true ]; then
+            native=true
+            publish_snapshot=true
+          fi
+
+          # E2E: merge groups, release/** pushes/dispatches, and PRs targeting
+          # master/develop. PRs are always verified too (branch protection and
+          # concurrency deduplicate overlapping runs).
+          run_e2e=false
+          if [ "$EVENT_NAME" = "merge_group" ]; then
+            run_e2e=true
+          elif [ "$is_pr" = true ]; then
+            case "$BASE_REF" in
+              master|develop) run_e2e=true ;;
+              *) run_e2e=false ;;
+            esac
+          elif [ "$is_release_branch" = true ]; then
+            run_e2e=true
+          fi
+
+          {
+            echo "native=$native"
+            echo "run_e2e=$run_e2e"
+            echo "publish_snapshot=$publish_snapshot"
+          } >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify
+    needs: prepare
+    uses: ./.github/workflows/verify.yml
+    with:
+      native: ${{ fromJSON(needs.prepare.outputs.native) }}
+    secrets: inherit
+
+  e2e:
+    name: E2E tests
+    needs: prepare
+    if: needs.prepare.outputs.run_e2e == 'true'
+    uses: ./.github/workflows/e2e.yml
+
+  publish_snapshot:
+    name: Publish snapshot Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    needs: [prepare, verify, e2e]
+    # Always implied by run_e2e=true on release/** non-PR runs, so the skipped
+    # e2e job can never block this one.
+    if: needs.prepare.outputs.publish_snapshot == 'true'
+    environment: release
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup execution context
+        uses: ./.github/actions/setup-context
+        with:
+          node-cache: 'true'
+
+      - name: Build and push snapshot Docker image
+        run: |
+          ./gradlew -Pprod -Psnapshot :glomgold-webserver:optimizedDockerPushNative \
+            -Dscan.tag.CI \
+            -Dscan.tag.${{ github.event_name }} \
+            -Dscan.value.Job-ID=${{ github.run_id }} \
+            -Dscan.link.GitHub-Action=https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        env:
+          DOCKER_USER: ${{ secrets.DOCKER_USER }}
+          DOCKER_PASS: ${{ secrets.DOCKER_PASS }}

@@ -1,17 +1,13 @@
-import React from "react";
-import { Row, Col } from "antd";
+import { ChangePasswordCard } from "@/components/dashboard/ChangePasswordCard";
+import { ManagementInfoCard } from "@/components/dashboard/ManagementInfoCard";
 
-import { ManagementInfoCard, ChangePasswordCard } from "../../../components";
-
-export const DashboardPage: React.FC = () => {
+export const DashboardPage = () => {
   return (
-    <Row gutter={20}>
-      <Col span={6}>
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         <ManagementInfoCard />
-      </Col>
-      <Col span={6}>
         <ChangePasswordCard />
-      </Col>
-    </Row>
+      </div>
+    </div>
   );
 };

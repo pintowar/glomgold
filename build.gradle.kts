@@ -53,5 +53,5 @@ release {
 
 tasks.afterReleaseBuild {
     val webServ = ":glomgold-webserver"
-    dependsOn("$webServ:coverageReport", "$webServ:optimizedDockerPushNative")
+    dependsOn("$webServ:optimizedDockerPushNative")
 }

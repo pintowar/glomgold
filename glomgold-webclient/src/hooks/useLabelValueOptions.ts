@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useCustom } from "@refinedev/core";
 
-export interface LabelValueOption {
+interface LabelValueOption {
   label: string;
   value: string;
 }
