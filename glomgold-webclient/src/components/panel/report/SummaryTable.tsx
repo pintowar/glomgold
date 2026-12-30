@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Link } from "react-router";
 import { useTranslate } from "@refinedev/core";
 
@@ -18,6 +17,35 @@ interface SummaryTableProps {
   total: number;
 }
 
+interface SummaryCellProps {
+  value: number | undefined;
+  year: string;
+  formatCurrency: (value: number) => string;
+  month?: number;
+  description?: string;
+}
+
+const SummaryCell = ({
+  value,
+  year,
+  formatCurrency,
+  month,
+  description,
+}: Readonly<SummaryCellProps>) => {
+  if (!value) return null;
+  const color = value > 0 ? INCOME_COLOR : EXPENSE_COLOR;
+  const label = formatCurrency(Math.abs(value));
+  if (month && description) {
+    const period = `${year}-${String(month).padStart(2, "0")}`;
+    return (
+      <Link style={{ color }} to={`/panel?period=${period}&desc=${encodeURIComponent(description)}`}>
+        {label}
+      </Link>
+    );
+  }
+  return <span style={{ color }}>{label}</span>;
+};
+
 export const SummaryTable = ({
   year,
   locale,
@@ -31,23 +59,6 @@ export const SummaryTable = ({
 }: SummaryTableProps) => {
   const translate = useTranslate();
   const formatCurrency = useCurrencyFormat(locale, currency);
-
-  const cell = useMemo(
-    () => (value: number | undefined, month?: number, description?: string) => {
-      if (!value) return "";
-      const color = value > 0 ? INCOME_COLOR : EXPENSE_COLOR;
-      const label = formatCurrency(Math.abs(value));
-      return month && description ? (
-        <Link style={{ color }} to={`/panel?period=${year}-${`${month}`.padStart(2, "0")}&desc=${encodeURIComponent(description)}`}>
-          {label}
-        </Link>
-      ) : (
-        <span style={{ color }}>{label}</span>
-      );
-    },
-    [formatCurrency, year]
-  );
-
   const totalLabel = translate("panel.report.total", "Total");
 
   return (
@@ -67,17 +78,31 @@ export const SummaryTable = ({
             <TableRow key={`${description}-${row}`}>
               <TableCell>{description}</TableCell>
               {columns.map((column, index) => (
-                <TableCell key={column}>{cell(data[row]?.[index], index + 1, description)}</TableCell>
+                <TableCell key={column}>
+                  <SummaryCell
+                    value={data[row]?.[index]}
+                    month={index + 1}
+                    description={description}
+                    year={year}
+                    formatCurrency={formatCurrency}
+                  />
+                </TableCell>
               ))}
-              <TableCell>{cell(colSummary[row])}</TableCell>
+              <TableCell>
+                <SummaryCell value={colSummary[row]} year={year} formatCurrency={formatCurrency} />
+              </TableCell>
             </TableRow>
           ))}
           <TableRow>
             <TableCell className="font-semibold">{totalLabel}</TableCell>
-            {rowSummary.map((value, index) => (
-              <TableCell key={`summary-${index}`}>{cell(value)}</TableCell>
+            {columns.map((column, index) => (
+              <TableCell key={column}>
+                <SummaryCell value={rowSummary[index]} year={year} formatCurrency={formatCurrency} />
+              </TableCell>
             ))}
-            <TableCell className="font-semibold">{cell(total)}</TableCell>
+            <TableCell className="font-semibold">
+              <SummaryCell value={total} year={year} formatCurrency={formatCurrency} />
+            </TableCell>
           </TableRow>
         </TableBody>
       </Table>

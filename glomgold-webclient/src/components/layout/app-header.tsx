@@ -122,10 +122,17 @@ const titleRules: TitleRule[] = [
   },
 ];
 
+const stripTrailingSlashes = (path: string) => {
+  if (path.length <= 1) return path;
+  let end = path.length;
+  while (end > 1 && path[end - 1] === "/") end -= 1;
+  return path.slice(0, end);
+};
+
 export const AppHeader = () => {
   const translate = useTranslate();
   const { pathname } = useLocation();
-  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const normalizedPath = stripTrailingSlashes(pathname);
   const rule = titleRules.find((candidate) => candidate.match(normalizedPath));
   const title = rule ? translate(rule.key, rule.fallback) : translate("header.title.fallback", "Glomgold");
 

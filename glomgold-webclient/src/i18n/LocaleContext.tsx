@@ -19,10 +19,10 @@ const LocaleContext = createContext<LocaleContextValue>({
 });
 
 export const LocaleProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
-  const [lang, setLangState] = useState<SupportedLang>(() => resolveInitialLang());
+  const [lang, setLang] = useState<SupportedLang>(() => resolveInitialLang());
 
-  const setLang = useCallback((next: SupportedLang) => {
-    setLangState((prev) => {
+  const updateLang = useCallback((next: SupportedLang) => {
+    setLang((prev) => {
       if (prev !== next) persistLang(next);
       return next;
     });
@@ -31,7 +31,7 @@ export const LocaleProvider: React.FC<React.PropsWithChildren> = ({ children }) 
   // Reload the scoped preference when a user logs in, and reset to the browser
   // default when the session is cleared so the next user starts clean.
   useEffect(() => {
-    const syncLocale = () => setLangState(resolveInitialLang());
+    const syncLocale = () => setLang(resolveInitialLang());
     window.addEventListener(SESSION_CHANGED_EVENT, syncLocale);
     return () => window.removeEventListener(SESSION_CHANGED_EVENT, syncLocale);
   }, []);
@@ -43,10 +43,10 @@ export const LocaleProvider: React.FC<React.PropsWithChildren> = ({ children }) 
   const value = useMemo<LocaleContextValue>(
     () => ({
       lang,
-      setLang,
+      setLang: updateLang,
       bcp47: toBcp47(lang === "pt" ? "pt-BR" : "en-US"),
     }),
-    [lang, setLang]
+    [lang, updateLang]
   );
 
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;

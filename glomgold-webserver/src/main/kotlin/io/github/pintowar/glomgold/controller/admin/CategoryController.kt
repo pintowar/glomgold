@@ -83,7 +83,7 @@ open class CategoryController(
                 ?: throw HttpStatusException(HttpStatus.NOT_FOUND, "Category $id not found")
         if (repository.countItems(id) > 0) {
             val request = ServerRequestContext.currentRequest<Any>()
-            val transferTo = request.map { it.parameters.get("transferTo")?.toLongOrNull() }.orElse(null)
+            val transferTo = request.map { it.parameters["transferTo"]?.toLongOrNull() }.orElse(null)
             val target = transferTo?.let { repository.findById(it) }
             if (target == null || target.userId != category.userId) {
                 val status = if (transferTo == null) HttpStatus.CONFLICT else HttpStatus.BAD_REQUEST

@@ -48,6 +48,7 @@ jobs:
           is_release_branch=false
           case "$REF" in
             refs/heads/release/*) is_release_branch=true ;;
+            *) is_release_branch=false ;;
           esac
 
           # Backend native tests and snapshot image: non-PR runs on release/** only.
@@ -67,6 +68,7 @@ jobs:
           elif [ "$is_pr" = true ]; then
             case "$BASE_REF" in
               master|develop) run_e2e=true ;;
+              *) run_e2e=false ;;
             esac
           elif [ "$is_release_branch" = true ]; then
             run_e2e=true

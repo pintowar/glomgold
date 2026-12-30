@@ -39,12 +39,12 @@ import { ReportPanel } from "@/pages/panel/yearly-report";
 
 import "./App.css";
 
-const ADMIN_RESOURCES = ["dashboard", "users", "items", "accounts", "categories", "category-groups"];
+const ADMIN_RESOURCES = new Set(["dashboard", "users", "items", "accounts", "categories", "category-groups"]);
 
 const accessControlProvider = {
   can: async ({ resource }: { resource?: string }) => {
     const roles = ((await authProvider.getPermissions?.()) ?? []) as string[];
-    return { can: roles.includes("ROLE_ADMIN") || !ADMIN_RESOURCES.includes(resource ?? "") };
+    return { can: roles.includes("ROLE_ADMIN") || !ADMIN_RESOURCES.has(resource ?? "") };
   },
 };
 

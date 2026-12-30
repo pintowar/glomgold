@@ -45,7 +45,7 @@ export const MonthPicker = ({
       </Select>
       <Select
         value={`${year}`}
-        onValueChange={(next) => onChange(`${next}-${`${month}`.padStart(2, "0")}`)}
+        onValueChange={(next) => onChange(`${next}-${String(month).padStart(2, "0")}`)}
         disabled={disabled}
       >
         <SelectTrigger className="w-[100px]" data-testid="year-picker">

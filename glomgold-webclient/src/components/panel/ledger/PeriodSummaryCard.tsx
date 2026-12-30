@@ -13,6 +13,12 @@ type SummaryKey = "balance" | "expense" | "income";
 
 const METRICS: SummaryKey[] = ["balance", "expense", "income"];
 
+const ACTIVE_METRIC_LABELS: Record<SummaryKey, { key: string; fallback: string }> = {
+  balance: { key: "panel.periodSummary.netBalance", fallback: "Net Balance" },
+  expense: { key: "panel.periodSummary.totalExpense", fallback: "Total Expense" },
+  income: { key: "panel.periodSummary.totalIncome", fallback: "Total Income" },
+};
+
 export const PeriodSummaryCard = ({
   total,
   difference,
@@ -36,14 +42,8 @@ export const PeriodSummaryCard = ({
 
   const activeTotal = total[activeMetric] ?? 0;
   const activeDifference = difference[activeMetric] ?? 0;
-  const activeLabel = translate(
-    activeMetric === "balance"
-      ? "panel.periodSummary.netBalance"
-      : activeMetric === "expense"
-        ? "panel.periodSummary.totalExpense"
-        : "panel.periodSummary.totalIncome",
-    activeMetric === "balance" ? "Net Balance" : activeMetric === "expense" ? "Total Expense" : "Total Income"
-  );
+  const activeLabelConfig = ACTIVE_METRIC_LABELS[activeMetric];
+  const activeLabel = translate(activeLabelConfig.key, activeLabelConfig.fallback);
 
   const totalIncome = total.income ?? 0;
   const totalExpense = total.expense ?? 0;

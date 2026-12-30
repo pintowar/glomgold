@@ -28,8 +28,4 @@ export const persistLang = (lang: SupportedLang): void => {
 };
 
 /** Non-React lookup (e.g. authProvider outside component tree). */
-export const getStoredLang = (): SupportedLang => {
-  const stored = getStoredUserPreference(LOCALE_STORAGE_KEY);
-  if (stored) return normalizeLang(stored);
-  return resolveBrowserLang();
-};
+export const getStoredLang = (): SupportedLang => resolveInitialLang();

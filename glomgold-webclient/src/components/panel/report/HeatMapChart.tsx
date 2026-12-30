@@ -25,7 +25,10 @@ export const HeatMapChart = ({ years, heatmap, locale, currency }: HeatMapChartP
   const currencyFormat = useCurrencyFormat(locale, currency);
 
   const yearLabels = useMemo(
-    () => (years.length > 0 ? years.map((it) => String(it.year)) : [...new Set(heatmap.map((it) => String(it.year)))].sort()),
+    () =>
+      years.length > 0
+        ? years.map((it) => String(it.year))
+        : [...new Set(heatmap.map((it) => String(it.year)))].sort((a, b) => a.localeCompare(b)),
     [years, heatmap]
   );
 

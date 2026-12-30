@@ -139,12 +139,19 @@ export const MonthItemsCard = ({
   const allSelected = rows.length > 0 && rows.every((row) => selectedKeys.includes(row.key));
   const hasFilters = initialSearch.trim() !== "" || categoryFilter !== ALL_CATEGORIES || minValue !== "" || maxValue !== "";
 
-  const validate = (draft: Draft) =>
-    draft.description.trim() === ""
-      ? translate("panel.items.inputRequired", { title: translate("panel.items.column.description", "Description") }, "Description is required.")
-      : parseValue(draft.value) <= 0
-        ? translate("panel.items.valuePositive", "Value must be greater than zero!")
-        : undefined;
+  const validate = (draft: Draft) => {
+    if (draft.description.trim() === "") {
+      return translate(
+        "panel.items.inputRequired",
+        { title: translate("panel.items.column.description", "Description") },
+        "Description is required."
+      );
+    }
+    if (parseValue(draft.value) <= 0) {
+      return translate("panel.items.valuePositive", "Value must be greater than zero!");
+    }
+    return undefined;
+  };
 
   const submitAdd = () => {
     const error = validate(addDraft);

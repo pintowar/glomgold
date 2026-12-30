@@ -21,6 +21,33 @@ interface FilterValues {
   userId?: number;
 }
 
+const buildCategoryGroupColumns = (
+  translate: ReturnType<typeof useTranslate>,
+  getUserNameById: () => Map<number, string>
+): ColumnDef<ICategoryGroup>[] => [
+  { id: "name", accessorKey: "name", header: translate("panel.category.field.name", "Name") },
+  { id: "position", accessorKey: "position", header: translate("panel.category.field.position", "Position") },
+  {
+    id: "userId",
+    accessorKey: "userId",
+    filterFn: "equals",
+    header: translate("panel.category.field.user", "User"),
+    cell: ({ row }) => getUserNameById().get(row.original.userId) ?? "Loading...",
+  },
+  {
+    id: "isSystem",
+    accessorKey: "isSystem",
+    header: translate("panel.category.field.system", "System"),
+    cell: ({ row }) =>
+      row.original.isSystem ? translate("panel.category.yes", "Yes") : translate("panel.category.no", "No"),
+  },
+  {
+    id: "actions",
+    header: translate("panel.items.column.action", "Action"),
+    cell: ({ row }) => <ResourceActions recordId={row.original.id} />,
+  },
+];
+
 export const CategoryGroupList = () => {
   const translate = useTranslate();
   const { options: userOptions } = useUserSelect();
@@ -33,30 +60,8 @@ export const CategoryGroupList = () => {
   const userNameByIdRef = useRef(userNameById);
   userNameByIdRef.current = userNameById;
 
-  const columns = useMemo<ColumnDef<ICategoryGroup>[]>(
-    () => [
-      { id: "name", accessorKey: "name", header: translate("panel.category.field.name", "Name") },
-      { id: "position", accessorKey: "position", header: translate("panel.category.field.position", "Position") },
-      {
-        id: "userId",
-        accessorKey: "userId",
-        filterFn: "equals",
-        header: translate("panel.category.field.user", "User"),
-        cell: ({ row }) => userNameByIdRef.current.get(row.original.userId) ?? "Loading...",
-      },
-      {
-        id: "isSystem",
-        accessorKey: "isSystem",
-        header: translate("panel.category.field.system", "System"),
-        cell: ({ row }) =>
-          row.original.isSystem ? translate("panel.category.yes", "Yes") : translate("panel.category.no", "No"),
-      },
-      {
-        id: "actions",
-        header: translate("panel.items.column.action", "Action"),
-        cell: ({ row }) => <ResourceActions recordId={row.original.id} />,
-      },
-    ],
+  const columns = useMemo(
+    () => buildCategoryGroupColumns(translate, () => userNameByIdRef.current),
     [translate]
   );
 

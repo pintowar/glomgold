@@ -50,10 +50,10 @@ dependencies {
     implementation(libs.bundles.micronaut)
     implementation(libs.kotlin.stats)
     implementation(libs.jbcrypt)
+    implementation(libs.jackson.module.kotlin)
 
     runtimeOnly(libs.logback.classic)
     runtimeOnly(libs.bundles.postgresql)
-    implementation(libs.jackson.module.kotlin)
 
     testImplementation(libs.bundles.testcontainers)
     testImplementation(libs.bundles.ktest)
