@@ -27,16 +27,18 @@ import io.micronaut.http.annotation.Consumes
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Delete
 import io.micronaut.http.annotation.Get
-import io.micronaut.http.annotation.Part
 import io.micronaut.http.annotation.Patch
 import io.micronaut.http.annotation.PathVariable
 import io.micronaut.http.annotation.Post
 import io.micronaut.http.annotation.QueryValue
+import io.micronaut.http.exceptions.HttpStatusException
 import io.micronaut.http.multipart.CompletedFileUpload
+import io.micronaut.http.server.multipart.MultipartBody
 import io.micronaut.security.utils.SecurityService
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.toSet
+import kotlinx.coroutines.reactive.asFlow
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -233,82 +235,66 @@ class PanelController(
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Post("/import-preview")
     suspend fun importPreview(
-        @Part file: CompletedFileUpload,
-        @Part("separator") separator: String?,
-        @Part("dateFormat") dateFormat: String?,
-        @Part("hasHeader") hasHeader: String?,
-        @Part("mapDescription") mapDescription: String?,
-        @Part("mapValue") mapValue: String?,
-        @Part("mapType") mapType: String?,
-        @Part("mapDate") mapDate: String?
-    ): ImportPreviewResponse =
-        buildPreview(
-            file,
-            separator,
-            dateFormat,
-            hasHeader,
-            mapDescription,
-            mapValue,
-            mapType,
-            mapDate
-        )
+        @Body body: MultipartBody
+    ): ImportPreviewResponse = buildPreview(readImportForm(body))
 
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Post("/import-items")
     suspend fun importItems(
-        @Part file: CompletedFileUpload,
-        @Part("accountId") accountId: Long?,
-        @Part("separator") separator: String?,
-        @Part("dateFormat") dateFormat: String?,
-        @Part("hasHeader") hasHeader: String?,
-        @Part("mapDescription") mapDescription: String?,
-        @Part("mapValue") mapValue: String?,
-        @Part("mapType") mapType: String?,
-        @Part("mapDate") mapDate: String?
+        @Body body: MultipartBody
     ): HttpResponse<ImportResult> {
+        val form = readImportForm(body)
         val userId = securityService.currentUserId()
-        val targetAccount = accountId ?: return HttpResponse.badRequest()
+        val targetAccount = form.accountId ?: return HttpResponse.badRequest()
         if (accountRepository.findByIdAndUserId(targetAccount, userId) == null) {
             return HttpResponse.badRequest()
         }
-        val preview =
-            buildPreview(
-                file,
-                separator,
-                dateFormat,
-                hasHeader,
-                mapDescription,
-                mapValue,
-                mapType,
-                mapDate
-            )
+        val preview = buildPreview(form)
         return HttpResponse.ok(importService.importParsed(userId, targetAccount, preview.rows, preview.origin))
     }
 
-    private suspend fun buildPreview(
-        file: CompletedFileUpload,
-        separator: String?,
-        dateFormat: String?,
-        hasHeader: String?,
-        mapDescription: String?,
-        mapValue: String?,
-        mapType: String?,
-        mapDate: String?
-    ): ImportPreviewResponse {
-        val bytes = file.bytes
-        val origin = importService.detectOrigin(file.filename, bytes)
+    private suspend fun readImportForm(body: MultipartBody): ImportForm {
+        val fields = mutableMapOf<String, String>()
+        var file: CompletedFileUpload? = null
+        body.asFlow().collect { part ->
+            if (part is CompletedFileUpload) {
+                if (part.name == "file") file = part
+            } else {
+                fields[part.name] = part.getBytes().toString(Charsets.UTF_8)
+            }
+        }
+        return ImportForm(
+            file = file ?: throw HttpStatusException(HttpStatus.BAD_REQUEST, "Missing file part"),
+            accountId = fields["accountId"]?.toLongOrNull(),
+            options =
+                ImportOptions(
+                    separator = fields["separator"],
+                    dateFormat = fields["dateFormat"],
+                    hasHeader = fields["hasHeader"],
+                    mapDescription = fields["mapDescription"],
+                    mapValue = fields["mapValue"],
+                    mapType = fields["mapType"],
+                    mapDate = fields["mapDate"]
+                )
+        )
+    }
+
+    private suspend fun buildPreview(form: ImportForm): ImportPreviewResponse {
+        val bytes = form.file.bytes
+        val origin = importService.detectOrigin(form.file.filename, bytes)
         val userZone = currentUserZone()
         if (origin == ItemOrigin.OFX) return importService.previewOfx(bytes, userZone)
 
-        val sep = (separator?.ifEmpty { "," } ?: ",").first()
-        val fmt = dateFormat?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd"
-        val withHeader = hasHeader?.toBooleanStrictOrNull() ?: true
+        val options = form.options
+        val sep = (options.separator?.ifEmpty { "," } ?: ",").first()
+        val fmt = options.dateFormat?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd"
+        val withHeader = options.hasHeader?.toBooleanStrictOrNull() ?: true
         val mapping =
             CsvColumnMapping(
-                mapDescription?.ifBlank { null },
-                mapValue?.ifBlank { null },
-                mapType?.ifBlank { null },
-                mapDate?.ifBlank { null }
+                options.mapDescription?.ifBlank { null },
+                options.mapValue?.ifBlank { null },
+                options.mapType?.ifBlank { null },
+                options.mapDate?.ifBlank { null }
             )
         if (mapping != CsvColumnMapping()) {
             return importService.previewCsv(bytes, sep, fmt, withHeader, mapping, userZone)
@@ -320,4 +306,20 @@ class PanelController(
 
     private suspend fun currentUserZone(): ZoneId =
         userRepository.findById(securityService.currentUserId())?.timezone ?: ZoneOffset.UTC
+
+    private data class ImportForm(
+        val file: CompletedFileUpload,
+        val accountId: Long? = null,
+        val options: ImportOptions = ImportOptions()
+    )
+
+    private data class ImportOptions(
+        val separator: String? = null,
+        val dateFormat: String? = null,
+        val hasHeader: String? = null,
+        val mapDescription: String? = null,
+        val mapValue: String? = null,
+        val mapType: String? = null,
+        val mapDate: String? = null
+    )
 }
