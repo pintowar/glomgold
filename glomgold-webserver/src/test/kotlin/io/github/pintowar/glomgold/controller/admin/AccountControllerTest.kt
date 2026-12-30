@@ -86,6 +86,46 @@ class AccountControllerTest(
                 donaldAccount.body.get().currency shouldBe "BRL"
             }
 
+            it("reads an own account") {
+                val account =
+                    panelAccountClient
+                        .create(
+                            token,
+                            AccountCommand(name = "Savings", currency = "GBP", type = AccountType.CREDIT_CARD)
+                        ).body
+                        .get()
+
+                val read = panelAccountClient.read(token, account.id!!)
+
+                read.status shouldBe HttpStatus.OK
+                read.body.get().let {
+                    it.id shouldBe account.id
+                    it.name shouldBe "Savings"
+                    it.currency shouldBe "GBP"
+                    it.type shouldBe AccountType.CREDIT_CARD
+                }
+            }
+
+            it("trims fields and uses the default currency for blank values") {
+                val account =
+                    panelAccountClient
+                        .create(token, AccountCommand(name = "  Wallet  ", currency = "   "))
+                        .body
+                        .get()
+
+                account.name shouldBe "Wallet"
+                account.currency shouldBe "USD"
+
+                val updated =
+                    panelAccountClient
+                        .update(token, account.id!!, AccountCommand(name = "  Card  ", currency = "   "))
+                        .body
+                        .get()
+
+                updated.name shouldBe "Card"
+                updated.currency shouldBe "USD"
+            }
+
             it("lists only the user accounts ordered by id") {
                 val first = panelAccountClient.create(token, AccountCommand(name = "Wallet")).body.get()
                 val second =
@@ -243,6 +283,26 @@ class AccountControllerTest(
             }
         }
 
+        describe("missing panel user") {
+            it("returns not found when the authenticated user no longer exists") {
+                val ghost =
+                    userRepo.save(
+                        User(
+                            username = "account-ghost",
+                            name = "Ghost",
+                            email = "account-ghost@glomgold.com",
+                            locale = Locale.US
+                        ).apply { applyPassword("account-ghost") }
+                    )
+                val ghostToken = authCookie(authClient, "account-ghost")
+                userRepo.delete(ghost)
+
+                panelAccountClient
+                    .create(ghostToken, AccountCommand(name = "Ghost account"))
+                    .status shouldBe HttpStatus.NOT_FOUND
+            }
+        }
+
         describe("admin accounts") {
             val token = authCookie(authClient, "admin")
 
@@ -265,6 +325,145 @@ class AccountControllerTest(
                 created.status shouldBe HttpStatus.OK
                 created.body.get().userId shouldBe donaldId
                 created.body.get().currency shouldBe "BRL"
+            }
+
+            it("creates accounts with the target user's default currency and validates the user") {
+                val donaldId = users.getValue("donald").id!!
+
+                val created =
+                    adminAccountClient.create(
+                        token,
+                        AccountCommand(name = "  Vault  ", currency = "   ", userId = donaldId)
+                    )
+
+                created.status shouldBe HttpStatus.OK
+                created.body.get().let {
+                    it.name shouldBe "Vault"
+                    it.currency shouldBe "BRL"
+                    it.type shouldBe AccountType.CHECKING
+                    it.userId shouldBe donaldId
+                }
+
+                shouldThrow<HttpClientResponseException> {
+                    adminAccountClient.create(token, AccountCommand(name = "No Owner"))
+                }.status shouldBe HttpStatus.BAD_REQUEST
+                adminAccountClient
+                    .create(token, AccountCommand(name = "Ghost", userId = Long.MAX_VALUE))
+                    .status shouldBe HttpStatus.NOT_FOUND
+            }
+
+            it("reads and updates accounts, keeping the current currency for blank values") {
+                val donaldId = users.getValue("donald").id!!
+                val created =
+                    adminAccountClient
+                        .create(
+                            token,
+                            AccountCommand(
+                                name = "Wallet",
+                                currency = "USD",
+                                type = AccountType.CHECKING,
+                                userId = donaldId
+                            )
+                        ).body
+                        .get()
+
+                val read = adminAccountClient.read(token, created.id!!)
+                read.status shouldBe HttpStatus.OK
+                read.body.get().name shouldBe "Wallet"
+                adminAccountClient.read(token, Long.MAX_VALUE).status shouldBe HttpStatus.NOT_FOUND
+
+                val updated =
+                    adminAccountClient.update(
+                        token,
+                        created.id,
+                        AccountCommand(
+                            name = "  Card  ",
+                            currency = "EUR",
+                            type = AccountType.CREDIT_CARD,
+                            userId = donaldId
+                        )
+                    )
+                updated.status shouldBe HttpStatus.OK
+                updated.body.get().let {
+                    it.name shouldBe "Card"
+                    it.currency shouldBe "EUR"
+                    it.type shouldBe AccountType.CREDIT_CARD
+                }
+
+                val keptCurrency =
+                    adminAccountClient
+                        .update(
+                            token,
+                            created.id,
+                            AccountCommand(
+                                name = "Card 2",
+                                currency = "   ",
+                                type = AccountType.CHECKING,
+                                userId = donaldId
+                            )
+                        ).body
+                        .get()
+                keptCurrency.currency shouldBe "EUR"
+            }
+
+            it("rejects updates without a user or with a mismatched owner") {
+                val donaldId = users.getValue("donald").id!!
+                val adminId = users.getValue("admin").id!!
+                val account = accountRepo.save(Account("Carteira", "BRL", AccountType.CHECKING, donaldId))
+
+                shouldThrow<HttpClientResponseException> {
+                    adminAccountClient.update(token, account.id!!, AccountCommand(name = "No Owner"))
+                }.status shouldBe HttpStatus.BAD_REQUEST
+                adminAccountClient
+                    .update(token, account.id!!, AccountCommand(name = "Hacked", userId = adminId))
+                    .status shouldBe HttpStatus.NOT_FOUND
+                adminAccountClient
+                    .update(token, Long.MAX_VALUE, AccountCommand(name = "Missing", userId = donaldId))
+                    .status shouldBe HttpStatus.NOT_FOUND
+                accountRepo.findById(account.id!!)!!.name shouldBe "Carteira"
+            }
+
+            it("deletes an account and its items") {
+                val donaldId = users.getValue("donald").id!!
+                val account = accountRepo.save(Account("Carteira", "BRL", AccountType.CHECKING, donaldId))
+                itemRepo.saveAll(fakeItems(donaldId, account.id!!, 2)).toList()
+                itemRepo.count() shouldBe 2
+
+                val deleted = adminAccountClient.delete(token, account.id!!)
+
+                deleted.status shouldBe HttpStatus.OK
+                deleted.body.get() shouldBe 1
+                accountRepo.findById(account.id!!) shouldBe null
+                itemRepo.count() shouldBe 0
+
+                val missing = adminAccountClient.delete(token, Long.MAX_VALUE)
+                missing.status shouldBe HttpStatus.OK
+                missing.body.get() shouldBe 0
+            }
+
+            it("sorts and paginates accounts") {
+                val adminId = users.getValue("admin").id!!
+                accountRepo.save(Account("Alpha", "USD", AccountType.CHECKING, adminId))
+                accountRepo.save(Account("Beta", "USD", AccountType.CHECKING, adminId))
+                accountRepo.save(Account("Gamma", "USD", AccountType.CHECKING, adminId))
+
+                val firstPage =
+                    adminAccountClient
+                        .list(
+                            token,
+                            RefinePaginateQuery(HttpRequest.GET("/api/accounts"), 0, 2, "name", "DESC")
+                        ).body
+                        .get()
+                firstPage.map { it.name } shouldBe listOf("Gamma", "Beta")
+
+                val secondPage =
+                    adminAccountClient
+                        .list(
+                            token,
+                            RefinePaginateQuery(HttpRequest.GET("/api/accounts"), 2, 4, "name", "DESC")
+                        ).body
+                        .get()
+                secondPage.map { it.name } shouldBe listOf("Alpha")
             }
 
             it("lists accounts filtered by user") {
@@ -373,11 +572,24 @@ interface AdminAccountClient {
         @Body dto: AccountCommand
     ): HttpResponse<AccountCommand>
 
+    @Get("/{id}")
+    suspend fun read(
+        @Header(HttpHeaders.COOKIE) auth: String,
+        @PathVariable id: Long
+    ): HttpResponse<AccountCommand>
+
+    @Patch("/{id}")
+    suspend fun update(
+        @Header(HttpHeaders.COOKIE) auth: String,
+        @PathVariable id: Long,
+        @Body dto: AccountCommand
+    ): HttpResponse<AccountCommand>
+
     @Delete("/{id}")
     suspend fun delete(
         @Header(HttpHeaders.COOKIE) auth: String,
         @PathVariable id: Long
-    ): HttpResponse<Unit>
+    ): HttpResponse<Int>
 }
 
 @Client("/api/users")

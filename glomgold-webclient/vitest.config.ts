@@ -42,8 +42,6 @@ export default defineConfig({
         "src/**/*.d.ts",
         "src/index.tsx",
         "src/vite-env.d.ts",
-        "src/components/ui/**",
-        "src/components/refine-ui/**",
         // The control panel is being remodelled in #20; its tests are deferred with it.
         "src/pages/panel/control/**",
         "src/components/panel/control/**",

@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 
 import { SESSION_KEY } from "@/constants";
 import { LocalStorage } from "@/providers/session";
+import { SESSION_CHANGED_EVENT } from "@/utils/userPreferences";
 import { ThemeProvider, useTheme } from "./theme-provider";
 
 const ThemeProbe = () => {
@@ -77,5 +78,89 @@ describe("ThemeProvider", () => {
 
     expect(screen.getByText("system")).toBeInTheDocument();
     expect(document.documentElement).toHaveClass("light");
+  });
+
+  it("honors explicit defaultTheme and resets to it when session changes", () => {
+    render(
+      <ThemeProvider defaultTheme="dark">
+        <ThemeProbe />
+      </ThemeProvider>
+    );
+
+    expect(screen.getByText("dark")).toBeInTheDocument();
+    expect(document.documentElement).toHaveClass("dark");
+
+    act(() => {
+      screen.getByRole("button", { name: "Light" }).click();
+    });
+    expect(document.documentElement).toHaveClass("light");
+
+    act(() => {
+      window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
+    });
+    expect(screen.getByText("dark")).toBeInTheDocument();
+    expect(document.documentElement).toHaveClass("dark");
+  });
+
+  it("follows system media changes and cleans up its listener on unmount", () => {
+    const listeners = new Set<() => void>();
+    let darkMatches = true;
+    const mql = {
+      get matches() {
+        return darkMatches;
+      },
+      media: "(prefers-color-scheme: dark)",
+      addEventListener: (_type: string, cb: () => void) => {
+        listeners.add(cb);
+      },
+      removeEventListener: (_type: string, cb: () => void) => {
+        listeners.delete(cb);
+      },
+    } as unknown as MediaQueryList;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = () => mql;
+
+    try {
+      const { unmount } = render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>
+      );
+
+      expect(document.documentElement).toHaveClass("dark");
+      expect(listeners.size).toBe(1);
+
+      darkMatches = false;
+      act(() => {
+        listeners.forEach((cb) => {
+          cb();
+        });
+      });
+      expect(document.documentElement).toHaveClass("light");
+
+      unmount();
+      expect(listeners.size).toBe(0);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("returns initial context values when used outside a ThemeProvider", () => {
+    const Probe = () => {
+      const { theme, setTheme } = useTheme();
+      return (
+        <div>
+          <span>Outside: {theme}</span>
+          <button type="button" onClick={() => setTheme("dark")}>
+            No-op
+          </button>
+        </div>
+      );
+    };
+
+    render(<Probe />);
+    expect(screen.getByText("Outside: system")).toBeInTheDocument();
+    screen.getByRole("button", { name: "No-op" }).click();
+    expect(screen.getByText("Outside: system")).toBeInTheDocument();
   });
 });
