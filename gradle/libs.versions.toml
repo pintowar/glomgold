@@ -1,12 +1,12 @@
 [versions]
 kotlin = "2.5.0"
 kotlin-coroutines = "1.11.0"
-ksp = "2.3.15"
-micronaut = "5.2.10"
+ksp = "2.3.16"
+micronaut = "5.2.11"
 micro-aot = "3.1.0"
 gradle-micronaut = "5.0.2"
 gradle-git = "4.0.1"
-gradle-liquibase = "3.1.0"
+gradle-liquibase = "3.1.1"
 ktlint = "1.8.0"
 kover = "0.9.11"
 gradle-shadow = "9.6.1"
@@ -15,7 +15,7 @@ gradle-release = "3.1.0"
 gradle-ktlint = "14.2.0"
 gradle-sonarqube = "7.5.0.8588"
 gradle-mokkery = "3.7.0"
-gradle-yaml = "2.4"
+gradle-yaml = "2.7"
 
 [libraries]
 gradleplugin-kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -72,7 +72,7 @@ jbcrypt = { module = "org.mindrot:jbcrypt", version = "0.4" }
 
 postgresql-jdbc = { module = "org.postgresql:postgresql", version = "42.7.15" }
 postgresql-r2dbc = { module = "org.postgresql:r2dbc-postgresql" }
-r2dbc-pool = { module = "io.r2dbc:r2dbc-pool", version = "1.0.2.RELEASE" }
+r2dbc-pool = { module = "io.r2dbc:r2dbc-pool", version = "1.0.3.RELEASE" }
 
 kotlin-stats = { module = "org.nield:kotlin-statistics", version = "1.2.1" }
 
