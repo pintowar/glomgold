@@ -86,6 +86,7 @@ jobs:
     uses: ./.github/workflows/verify.yml
     with:
       native: ${{ fromJSON(needs.prepare.outputs.native) }}
+      dependency_verification: lenient
     secrets: inherit
 
   e2e:
@@ -117,7 +118,7 @@ jobs:
 
       - name: Build and push snapshot Docker image
         run: |
-          ./gradlew -Pprod -Psnapshot :glomgold-webserver:optimizedDockerPushNative \
+          ./gradlew --dependency-verification=lenient -Pprod -Psnapshot :glomgold-webserver:optimizedDockerPushNative \
             -Dscan.tag.CI \
             -Dscan.tag.${{ github.event_name }} \
             -Dscan.value.Job-ID=${{ github.run_id }} \

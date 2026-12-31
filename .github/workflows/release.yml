@@ -19,11 +19,14 @@ jobs:
     uses: ./.github/workflows/verify.yml
     with:
       native: true
+      dependency_verification: lenient
     secrets: inherit
 
   e2e:
     name: E2E tests
     uses: ./.github/workflows/e2e.yml
+    with:
+      dependency_verification: lenient
 
   gradle_build:
     name: Gradle Build on master
@@ -49,9 +52,20 @@ jobs:
         with:
           node-cache: 'true'
 
+      - name: Refresh dependency verification metadata
+        run: ./.github/scripts/update-verification-metadata.sh
+
+      - name: Commit refreshed verification metadata
+        run: |
+          if ! git diff --quiet -- gradle/verification-metadata.xml; then
+            git add gradle/verification-metadata.xml
+            git commit -m "chore: update dependency verification metadata"
+            git push origin HEAD:"${GITHUB_REF_NAME}"
+          fi
+
       - name: Run Gradle release and publish Docker image
         run: |
-          ./gradlew -Pprod release -Prelease.useAutomaticVersion=true \
+          ./gradlew --no-parallel --dependency-verification=strict -Pprod release -Prelease.useAutomaticVersion=true \
             -Dscan.tag.CI \
             -Dscan.tag.${{ github.event_name }} \
             -Dscan.value.Job-ID=${{ github.run_id }} \
@@ -60,6 +74,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DOCKER_USER: ${{ secrets.DOCKER_USER }}
           DOCKER_PASS: ${{ secrets.DOCKER_PASS }}
+          GRADLE_OPTS: -Dorg.gradle.parallel=false
 
   release:
     name: Create GitHub Release

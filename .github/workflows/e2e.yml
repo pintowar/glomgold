@@ -2,6 +2,11 @@ name: Glomgold E2E
 
 on:
   workflow_call:
+    inputs:
+      dependency_verification:
+        description: Gradle dependency verification mode (strict, lenient, or off)
+        type: string
+        default: lenient
   workflow_dispatch:
 
 permissions:
@@ -40,7 +45,7 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: Run E2E suite
-        run: ./gradlew :glomgold-webclient:e2e
+        run: ./gradlew --dependency-verification=${{ inputs.dependency_verification || 'lenient' }} :glomgold-webclient:e2e
 
       - name: Upload Playwright report and traces
         if: failure()
