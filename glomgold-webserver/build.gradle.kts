@@ -125,7 +125,7 @@ tasks {
         }
     }
 
-    val publishSnapshot = project.hasProperty("snapshot")
+    val publishSnapshot = providers.gradleProperty("snapshot").isPresent
     val imagesTags =
         if (publishSnapshot) {
             listOf("pintowar/glomgold:snapshot")
