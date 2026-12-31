@@ -7,6 +7,10 @@ on:
         description: Also run the backend tests as a GraalVM native test binary
         type: boolean
         default: false
+      dependency_verification:
+        description: Gradle dependency verification mode (strict, lenient, or off)
+        type: string
+        default: strict
 
 permissions:
   contents: read
@@ -28,7 +32,7 @@ jobs:
           node-cache: 'true'
 
       - name: Run ktlint, Biome lint, and TypeScript typecheck
-        run: ./gradlew :glomgold-webserver:ktlintCheck :glomgold-webclient:lint :glomgold-webclient:typecheck
+        run: ./gradlew --dependency-verification=${{ inputs.dependency_verification }} :glomgold-webserver:ktlintCheck :glomgold-webclient:lint :glomgold-webclient:typecheck
 
   backend_tests:
     name: Backend tests (Kotest + Testcontainers)
@@ -45,7 +49,7 @@ jobs:
         uses: ./.github/actions/setup-context
 
       - name: Run backend tests and coverage
-        run: ./gradlew :glomgold-webserver:coverageReport
+        run: ./gradlew --dependency-verification=${{ inputs.dependency_verification }} :glomgold-webserver:coverageReport
 
       - name: Upload Kover report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -80,7 +84,7 @@ jobs:
         uses: ./.github/actions/setup-context
 
       - name: Run native backend tests
-        run: ./gradlew :glomgold-webserver:nativeTest
+        run: ./gradlew --dependency-verification=${{ inputs.dependency_verification }} :glomgold-webserver:nativeTest
 
       - name: Upload native test results on failure
         if: failure()
@@ -107,7 +111,7 @@ jobs:
           node-cache: 'true'
 
       - name: Run frontend unit tests and coverage
-        run: ./gradlew :glomgold-webclient:coverageReport
+        run: ./gradlew --dependency-verification=${{ inputs.dependency_verification }} :glomgold-webclient:coverageReport
 
       - name: Upload frontend coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -158,7 +162,7 @@ jobs:
       - name: Send both test results to Sonar
         if: env.SONAR_TOKEN != ''
         run: |
-          ./gradlew sonar --scan \
+          ./gradlew --dependency-verification=${{ inputs.dependency_verification }} sonar --scan \
             -Dsonar.analysis.ciEvent="${GITHUB_EVENT_NAME}" \
             -Dsonar.analysis.runId="${GITHUB_RUN_ID}" \
             -Dsonar.analysis.repository="${GITHUB_REPOSITORY}"
